@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RepoRadar · 每日开源项目观察站 需求分析</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=Noto+Serif+SC:wght@600;900&display=swap">
+<style>
+  :root{
+    --ink:#0e1b2c; --ink-2:#33455c; --ink-3:#6b7c92;
+    --line:#e4e9f0; --bg:#f4f6f9; --card:#ffffff;
+    --blue:#1f5fd6; --blue-soft:#eaf1fe; --blue-line:#cfe0fb;
+    --orange:#f2673a; --orange-soft:#fdf0ea; --orange-line:#fcd7c8;
+    --green:#0f9b7a; --green-soft:#e6f6f1;
+    --purple:#7a5fd6; --purple-soft:#f0ecfc;
+    --deep:#0d1a2b;
+    --radius:16px;
+    --shadow:0 1px 2px rgba(14,27,44,.05),0 8px 24px rgba(14,27,44,.06);
+    --maxw:1020px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75;-webkit-font-smoothing:antialiased}
+  ::selection{background:#ffe1d4}
+
+  .topbar{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.86);backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);border-bottom:1px solid var(--line)}
+  .topbar-inner{max-width:1180px;margin:0 auto;padding:0 28px;height:62px;display:flex;align-items:center;gap:26px}
+  .brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+  .brand-mark{width:30px;height:30px;border-radius:9px;flex-shrink:0;background:linear-gradient(135deg,var(--blue),var(--orange));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:11px;letter-spacing:-.5px}
+  .brand-text{display:flex;flex-direction:column;line-height:1.15}
+  .brand-text b{font-size:14px;font-weight:700}
+  .brand-text span{font-size:10.5px;color:var(--ink-3);letter-spacing:1.2px}
+  .nav-links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-links a{font-size:13px;color:var(--ink-2);text-decoration:none;padding:7px 12px;border-radius:8px;white-space:nowrap;transition:.18s}
+  .nav-links a:hover{background:#eef2f8;color:var(--ink)}
+  .nav-links a.active{background:var(--blue-soft);color:var(--blue);font-weight:500}
+
+  .hero{background:radial-gradient(900px 420px at 82% -18%,rgba(242,103,58,.20),transparent 62%),radial-gradient(700px 380px at 6% 108%,rgba(31,95,214,.34),transparent 60%),linear-gradient(165deg,#0d1a2b 0%,#12253d 58%,#0f2036 100%);color:#fff;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(ellipse at 50% 0%,#000 30%,transparent 78%);-webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 30%,transparent 78%)}
+  .hero-inner{max-width:1180px;margin:0 auto;padding:70px 28px 60px;position:relative;z-index:2}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:11.5px;letter-spacing:2px;color:#9fc3ff;border:1px solid rgba(159,195,255,.28);border-radius:999px;padding:5px 14px;margin-bottom:24px;background:rgba(31,95,214,.12)}
+  .eyebrow i{width:5px;height:5px;border-radius:50%;background:#5fa8ff;display:block}
+  h1{font-family:"Noto Serif SC",serif;font-size:clamp(28px,4.2vw,46px);font-weight:900;line-height:1.25;letter-spacing:-.5px;margin-bottom:16px}
+  h1 em{font-style:normal;color:#ff9a72}
+  .hero-sub{font-size:15px;color:#b3c4d9;max-width:680px;line-height:1.85;font-weight:300}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+  .chip{font-size:12px;color:#cfe0f5;padding:6px 13px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 28px}
+  .section{padding:66px 0 8px}
+  .section:last-of-type{padding-bottom:80px}
+  .sec-head{margin-bottom:32px}
+  .sec-tag{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;margin-bottom:12px}
+  .sec-tag::before{content:"";width:22px;height:2px;background:var(--blue);display:block}
+  .sec-tag.blue{color:var(--blue)} .sec-tag.blue::before{background:var(--blue)}
+  .sec-tag.orange{color:var(--orange)} .sec-tag.orange::before{background:var(--orange)}
+  .sec-tag.green{color:var(--green)} .sec-tag.green::before{background:var(--green)}
+  .sec-tag.purple{color:var(--purple)} .sec-tag.purple::before{background:var(--purple)}
+  h2{font-family:"Noto Serif SC",serif;font-size:clamp(23px,3vw,31px);font-weight:900;letter-spacing:-.3px;line-height:1.35;margin-bottom:12px}
+  .sec-desc{font-size:14.5px;color:var(--ink-3);max-width:760px;line-height:1.85}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px 28px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:16px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card-title{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;margin-bottom:14px;letter-spacing:.2px}
+  .num{width:26px;height:26px;border-radius:8px;flex-shrink:0;background:var(--blue-soft);color:var(--blue);font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center}
+  .num.o{background:var(--orange-soft);color:var(--orange)}
+  .num.g{background:var(--green-soft);color:var(--green)}
+  .num.p{background:var(--purple-soft);color:var(--purple)}
+  .card p{font-size:14px;color:var(--ink-2);line-height:1.9}
+  .card p + p{margin-top:10px}
+  .muted{color:var(--ink-3);font-size:13px}
+  strong{font-weight:700;color:var(--ink)}
+  .hl{background:linear-gradient(transparent 62%,#ffe1d4 62%);padding:0 2px}
+
+  ul.clean{list-style:none;display:flex;flex-direction:column;gap:9px}
+  ul.clean li{position:relative;padding-left:17px;font-size:14px;color:var(--ink-2);line-height:1.85}
+  ul.clean li::before{content:"";position:absolute;left:2px;top:11px;width:5px;height:5px;border-radius:50%;background:#b9c6d8}
+  ul.clean li b{color:var(--ink)}
+
+  /* ===== 流程图 ===== */
+  .lane{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;margin-bottom:16px}
+  .lane-head{display:flex;align-items:center;gap:10px;padding:13px 20px;border-bottom:1px solid var(--line);background:#f8fafd}
+  .lane-head .lane-tag{font-size:11px;font-weight:900;letter-spacing:1.4px;padding:3px 10px;border-radius:6px}
+  .lane-head b{font-size:13.5px}
+  .lane-head span{font-size:12px;color:var(--ink-3)}
+  .lane-body{display:flex;flex-wrap:wrap;gap:10px;padding:18px 20px;align-items:stretch}
+  .flow-step{flex:1 1 0;min-width:120px;background:#f8fafd;border:1px solid var(--line);border-radius:12px;padding:14px 15px;position:relative}
+  .flow-step b{display:block;font-size:12px;color:var(--blue);letter-spacing:.5px;margin-bottom:4px}
+  .flow-step.orange b{color:var(--orange)}
+  .flow-step.green b{color:var(--green)}
+  .flow-step.purple b{color:var(--purple)}
+  .flow-step span{font-size:12.5px;color:var(--ink-2);line-height:1.65;display:block}
+  .flow-arrow{align-self:center;color:#c3cedd;font-size:18px;flex-shrink:0}
+  .flow-label{font-size:11.5px;font-weight:700;letter-spacing:1.6px;color:var(--ink-3);margin:18px 0 10px;text-transform:uppercase}
+
+  /* 颜色档位 */
+  .t-blue{background:var(--blue-soft);color:var(--blue)}
+  .t-orange{background:var(--orange-soft);color:var(--orange)}
+  .t-green{background:var(--green-soft);color:var(--green)}
+  .t-purple{background:var(--purple-soft);color:var(--purple)}
+
+  /* 参数 / 指标卡 */
+  .param{border:1px solid var(--line);border-radius:12px;padding:18px 20px;background:#fbfcfe}
+  .param h4{font-size:13.5px;font-weight:700;margin-bottom:6px}
+  .param .code{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:12.5px;color:var(--blue);font-weight:700;margin-bottom:6px;display:block}
+  .param p{font-size:12.5px;color:var(--ink-3);line-height:1.7}
+  .param ul{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+  .param ul li{font-size:12.5px;color:var(--ink-2);padding-left:13px;position:relative}
+  .param ul li::before{content:"";position:absolute;left:0;top:10px;width:4px;height:4px;border-radius:50%;background:#b9c6d8}
+
+  /* 表格 */
+  .cmp{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
+  th,td{padding:13px 16px;border-bottom:1px solid var(--line);text-align:left;line-height:1.7}
+  th{background:#f7f9fc;font-size:12px;letter-spacing:.6px;color:var(--ink-3);font-weight:700}
+  td:first-child{font-weight:700;color:var(--ink);white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:5px}
+
+  /* Issue 链路图 */
+  .chain{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+  .chain-node{flex:1 1 130px;border:1px solid var(--line);border-radius:13px;padding:16px 16px;background:#f8fafd;position:relative}
+  .chain-node .ch-head{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+  .chain-node .ch-dot{width:9px;height:9px;border-radius:50%}
+  .chain-node b{font-size:13px}
+  .chain-node p{font-size:12px;color:var(--ink-3);line-height:1.65}
+  .chain-arrow{align-self:center;color:#c3cedd;font-size:18px;flex-shrink:0}
+
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:12px;color:var(--ink-2)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+
+  /* 推文卡模拟 */
+  .mock-card{border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:var(--shadow);overflow:hidden}
+  .mock-head{display:flex;align-items:center;gap:11px;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .mock-avatar{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--blue),var(--orange));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;flex-shrink:0}
+  .mock-head .mh-name{font-size:13.5px;font-weight:700}
+  .mock-head .mh-time{font-size:11.5px;color:var(--ink-3)}
+  .mock-body{padding:18px 20px;display:flex;flex-direction:column;gap:13px}
+  .mock-body h3{font-size:16px;font-weight:900;line-height:1.5}
+  .mock-row{display:flex;gap:10px;font-size:13px;color:var(--ink-2);line-height:1.8}
+  .mock-row .mr-tag{flex-shrink:0;width:74px;font-weight:700;color:var(--blue);font-size:12px;padding-top:1px}
+  .mock-tags{display:flex;flex-wrap:wrap;gap:7px}
+  .mock-tags .tag{background:#f1f5fb;color:var(--ink-2)}
+
+  /* 路线 */
+  .roadmap{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .phase{border:1px solid var(--line);border-radius:14px;padding:22px;background:#fff;position:relative}
+  .phase .ph-num{font-family:ui-monospace,monospace;font-size:11px;font-weight:900;letter-spacing:1.5px;color:var(--orange)}
+  .phase h4{font-size:15px;font-weight:700;margin:8px 0 12px}
+  .phase ul{display:flex;flex-direction:column;gap:8px}
+  .phase ul li{font-size:12.5px;color:var(--ink-2);padding-left:15px;position:relative;line-height:1.7}
+  .phase ul li::before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:50%;background:#b9c6d8}
+
+  .note-box{border-left:3px solid var(--orange);background:var(--orange-soft);border-radius:0 12px 12px 0;padding:15px 18px;font-size:13px;color:var(--ink-2);line-height:1.8}
+  .note-box.blue{border-color:var(--blue);background:var(--blue-soft)}
+  .note-box.green{border-color:var(--green);background:var(--green-soft)}
+
+  @media (max-width:860px){
+    .grid-3,.grid-4,.roadmap{grid-template-columns:1fr}
+    .grid-2{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 顶栏 ===== -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">RR</div>
+      <div class="brand-text"><b>RepoRadar</b><span>需求分析 · 1.0</span></div>
+    </div>
+    <nav class="nav-links">
+      <a href="#bg">背景痛点</a>
+      <a href="#position">定位边界</a>
+      <a href="#modules">功能模块</a>
+      <a href="#flow">核心流程</a>
+      <a href="#issue">排障链路</a>
+      <a href="#score">评分模型</a>
+      <a href="#card">推文结构</a>
+      <a href="#data">数据模型</a>
+      <a href="#roadmap">分期路线</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow"><i></i>独立学习原型 · 非线上项目 · Java 后端</div>
+    <h1>RepoRadar · 每日开源项目<em>观察站</em></h1>
+    <p class="hero-sub">每天从 GitHub 筛选 10 个值得学习的开源项目，基于项目快照、README、Issue、PR 与 Commit 证据，生成带「学习价值评估」和「问题复盘」的观察卡，以推文流形式展示，并通过收藏 / 已读 / 不感兴趣回流优化筛选。</p>
+    <div class="hero-meta">
+      <span class="chip">Spring Boot 3 · Java 17</span>
+      <span class="chip">LangChain4j / Spring AI</span>
+      <span class="chip">MySQL · Redis · XXL-JOB</span>
+      <span class="chip">事实由程序取 · 模型只归纳</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 1. 背景与痛点 ===== -->
+<section class="section" id="bg">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag blue">01 · 背景与痛点</div>
+      <h2>为什么要做这个产品</h2>
+      <p class="sec-desc">市面上的 GitHub 榜单大多只解决「今天什么火」，没有解决「这个值不值得我花时间读、问题集中在哪、能不能学到东西」。</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="num o">1</span><span>现有榜单的四个问题</span></div>
+        <ul class="clean">
+          <li><b>只按 Star 排序</b>：Star 受营销、蹭热点、刷榜影响，不能代表代码质量或学习价值。</li>
+          <li><b>README 包装过重</b>：宣传话术多，真实维护状态、踩坑记录和薄弱环节被隐藏。</li>
+          <li><b>Issue 没被利用</b>：项目真正出过什么问题、怎么修的，是最有价值的排障材料，却很少被整理。</li>
+          <li><b>缺统一筛选标准</b>：学习者不知道该速览、精读还是只收藏，也不清楚前置知识和时间投入。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num g">2</span><span>产品想补上的能力</span></div>
+        <ul class="clean">
+          <li><b>多维度打分</b>：热度、维护健康度、学习价值、风险四类指标综合判断，而不是单看 Star。</li>
+          <li><b>证据驱动的结论</b>：Star、提交、License、Issue/PR 状态由程序获取；模型只做归纳，不编功能。</li>
+          <li><b>问题复盘</b>：把近期 Issue、PR、Commit 关联起来，还原典型问题的现象、定位与修复路径。</li>
+          <li><b>可学习判断</b>：每条观察卡标注适合阶段、预计投入、前置知识和冷静提醒。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 2. 定位与边界 ===== -->
+<section class="section" id="position">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag orange">02 · 产品定位与边界</div>
+      <h2>做什么，不做什么</h2>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="num g">做</span><span>本期范围内</span></div>
+        <ul class="clean">
+          <li>每日采集 GitHub 候选项目，保存快照与历史趋势。</li>
+          <li>按评分模型筛选 10 个入选项目，生成项目观察卡。</li>
+          <li>关联近期 Issue → PR → Commit → Release，沉淀问题复盘案例。</li>
+          <li>前端推文流展示，支持收藏、已读、不感兴趣与详情页。</li>
+          <li>保留人工审核后台，模型产物不直接对外发布。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num o">不做</span><span>明确排除（避免夸大）</span></div>
+        <ul class="clean">
+          <li>不做自动关注、自动评论、自动回复任何 Issue。</li>
+          <li>不做全仓代码扫描，第一版只读 README、目录、Issue/PR/Commit 摘要。</li>
+          <li>不做社交系统：关注、私信、评论区第一版不实现。</li>
+          <li>不宣称线上用户、付费转化或效率提升；这是独立学习原型与离线验证。</li>
+          <li>不把 Star 高直接等同于质量，也不承诺「最热门」。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note-box blue" style="margin-top:16px">
+      <b>目标用户：</b>有一定基础、想持续读开源项目的后端 / 开发者；按阶段分为「速览找工具」「精读学架构」「拆问题练排障」三类。系统不为纯零基础用户做入门导读。
+    </div>
+  </div>
+</section>
+
+<!-- ===== 3. 功能模块 ===== -->
+<section class="section" id="modules">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag purple">03 · 功能模块总览</div>
+      <h2>七个模块组成完整闭环</h2>
+      <p class="sec-desc">从采集到回流，每个模块职责单一，模型只出现在「归纳与复核」环节，确定性判断交给规则和程序。</p>
+    </div>
+    <div class="grid-4">
+      <div class="param">
+        <span class="code">M1 · 采集</span>
+        <h4>候选拉取</h4>
+        <p>按 Trending、搜索 API、近期活跃仓库等渠道拉取候选；第一版只接 GitHub，避免时间花在爬虫上。</p>
+      </div>
+      <div class="param">
+        <span class="code">M2 · 清洗去重</span>
+        <h4>规范化与过滤</h4>
+        <p>统一仓库信息，过滤空壳、重复、机器人提交；剔除无 License、长期停更、纯营销项目。</p>
+      </div>
+      <div class="param">
+        <span class="code">M3 · 评分筛选</span>
+        <h4>多维打分入选</h4>
+        <p>按热度、健康、学习、风险四类指标计算总分，规则初筛后选出每日 10 个。</p>
+      </div>
+      <div class="param">
+        <span class="code">M4 · 项目卡生成</span>
+        <h4>证据 + 模型归纳</h4>
+        <p>程序提取确定性事实，Writer 生成定位、痛点、看点、学习建议；Critic 对照证据复核防幻觉。</p>
+      </div>
+      <div class="param">
+        <span class="code">M5 · 排障分析</span>
+        <h4>Issue 复盘链路</h4>
+        <p>拉取近期 Issue、评论、PR、Commit、Release；按可信度分级关联，归纳问题类型与修复模式。</p>
+      </div>
+      <div class="param">
+        <span class="code">M6 · 推文展示</span>
+        <h4>内容流前端</h4>
+        <p>按日期分组的推文流、项目详情页、问题复盘板块、标签筛选；只读与轻交互为主。</p>
+      </div>
+      <div class="param">
+        <span class="code">M7 · 反馈闭环</span>
+        <h4>行为回流优化</h4>
+        <p>收藏、已读、不感兴趣、想精读等行为入库，用于后续调整权重与推荐，形成可观测闭环。</p>
+      </div>
+      <div class="param">
+        <span class="code">M8 · 审核后台</span>
+        <h4>人工把关</h4>
+        <p>查看生成结果与引用证据，支持重新生成、标记误报、上下架；第一阶段不做全自动发布。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 4. 核心流程图 ===== -->
+<section class="section" id="flow">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag blue">04 · 核心流程</div>
+      <h2>每日流水线：从候选到推文回流</h2>
+      <p class="sec-desc">按「采集层 → 分析层 → 生成层 → 发布层 → 回流层」五个阶段组织，异步任务落表，支持失败重试与检查点恢复。</p>
+    </div>
+
+    <div class="lane">
+      <div class="lane-head"><span class="lane-tag t-blue">采集层</span><b>数据获取与快照</b><span>· 定时任务触发，先批量拉候选，再对入选项拉详情</span></div>
+      <div class="lane-body">
+        <div class="flow-step"><b>1 · 定时触发</b><span>XXL-JOB / 任务表扫描，每日固定时间启动一期</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>2 · 候选拉取</b><span>Trending + 搜索 API，取 50～100 个候选仓库</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>3 · 快照落库</b><span>Star/Fork/语言/最近提交等当日快照入库，便于趋势对比</span></div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <div class="lane-head"><span class="lane-tag t-purple">分析层</span><b>清洗 · 评分 · 入选</b><span>· 确定性规则优先，模型不参与打分排序</span></div>
+      <div class="lane-body">
+        <div class="flow-step purple"><b>4 · 清洗去重</b><span>规范化、去重、过滤空壳 / 营销 / 无 License 项目</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step purple"><b>5 · 指标计算</b><span>热度 / 健康 / 学习 / 风险四类指标，计算加权总分</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step purple"><b>6 · 选出 10 个</b><span>规则阈值 + 总分排序，生成当日入选清单</span></div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <div class="lane-head"><span class="lane-tag t-orange">生成层</span><b>详情拉取 · 归纳 · 复核</b><span>· 事实来自工具返回，模型只解释与归纳</span></div>
+      <div class="lane-body">
+        <div class="flow-step orange"><b>7 · 拉详情</b><span>README、目录结构、Issue、PR、Commit、Release</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step orange"><b>8 · 规则提取</b><span>提取语言、许可、提交频率、问题分类等确定性字段</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step orange"><b>9 · Writer 生成</b><span>基于证据生成项目卡与问题复盘草稿</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step orange"><b>10 · Critic 复核</b><span>检查是否夸大、缺证据、编造功能；不通过回炉</span></div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <div class="lane-head"><span class="lane-tag t-green">发布层</span><b>审核 · 入库 · 展示</b><span>· 人工确认后才对外可见</span></div>
+      <div class="lane-body">
+        <div class="flow-step green"><b>11 · 人工审核</b><span>后台查看结论与引用证据，可重生成 / 标记误报</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step green"><b>12 · 入库发布</b><span>观察卡、复盘案例、版本记录入库并上线推文流</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step green"><b>13 · 前端展示</b><span>按日期分组、标签筛选、详情页与问题复盘板块</span></div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <div class="lane-head"><span class="lane-tag t-blue">回流层</span><b>行为反馈 · 迭代</b><span>· 反馈数据沉淀，反哺权重与后续筛选</span></div>
+      <div class="lane-body">
+        <div class="flow-step"><b>14 · 记录行为</b><span>收藏 / 已读 / 不感兴趣 / 想精读，全部留痕</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>15 · 复盘评估</b><span>离线回看误报、低价值卡片，调整规则与 Prompt 版本</span></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><b>16 · 下一期优化</b><span>权重、标签、候选渠道按反馈迭代，形成闭环</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 5. Issue 排障链路 ===== -->
+<section class="section" id="issue">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag orange">05 · Issue 排障分析链路</div>
+      <h2>问题怎么从 Issue 走到修复案例</h2>
+      <p class="sec-desc">核心是还原一条完整链路：提出问题 → 讨论定位 → 关联 PR → 代码修改 → 合并发布 → 沉淀案例。关系必须按可信度分级，证据不足就标注「未确认」。</p>
+    </div>
+
+    <div class="card">
+      <div class="chain">
+        <div class="chain-node">
+          <div class="ch-head"><span class="ch-dot" style="background:var(--blue)"></span><b>Issue</b></div>
+          <p>标题、正文、标签、状态、创建 / 关闭时间；优先有复现步骤、维护者参与的已关闭 Issue。</p>
+        </div>
+        <div class="chain-arrow">→</div>
+        <div class="chain-node">
+          <div class="ch-head"><span class="ch-dot" style="background:var(--purple)"></span><b>评论讨论</b></div>
+          <p>定位线索、版本信息、日志与反馈；用户猜测的原因不能直接当结论。</p>
+        </div>
+        <div class="chain-arrow">→</div>
+        <div class="chain-node">
+          <div class="ch-head"><span class="ch-dot" style="background:var(--orange)"></span><b>关联 PR</b></div>
+          <p>是否合并、改动模块、是否带测试；通过 Fixes / Closes 编号或模块时间匹配。</p>
+        </div>
+        <div class="chain-arrow">→</div>
+        <div class="chain-node">
+          <div class="ch-head"><span class="ch-dot" style="background:var(--green)"></span><b>Commit / Release</b></div>
+          <p>提交信息、变更文件、发布版本；判断是否真正进入对外版本。</p>
+        </div>
+        <div class="chain-arrow">→</div>
+        <div class="chain-node">
+          <div class="ch-head"><span class="ch-dot" style="background:var(--ink-3)"></span><b>复盘案例</b></div>
+          <p>归纳问题类型、根因摘要、修复思路、学习标签与适用场景，写入观察卡。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:16px">
+      <div class="card">
+        <div class="card-title"><span class="num">关系可信度分级</span></div>
+        <ul class="clean">
+          <li><b>明确关联</b>：Issue 引用 PR，或 PR 描述写了 Fixes #123 / Closes #123。</li>
+          <li><b>提交关联</b>：Commit message 包含 Issue 编号，可作为较强依据。</li>
+          <li><b>时间模块相近</b>：关闭时间与合并时间接近、改动模块一致，只能标「可能相关」。</li>
+          <li><b>证据不足</b>：无 PR / Commit / 维护者结论，明确标「尚未确认根因与修复」。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num g">Issue 取舍规则</span></div>
+        <ul class="clean">
+          <li>优先近 30～90 天、已关闭、带测试或版本信息的案例。</li>
+          <li>每个项目只挑 2～3 个典型问题，不追求全量分析。</li>
+          <li>降权纯咨询、无日志无版本、机器人 Issue、大量重复反馈。</li>
+          <li>仍开放的问题单独展示为「待解决」，不强行给结论。</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="note-box" style="margin-top:16px">
+      <b>防幻觉要点：</b>两个 Issue 同时关闭不代表二者相关；PR 合并不等于问题真正解决，需看是否有测试、是否进入 Release。用户在评论里猜测的原因，必须与代码改动区分开，不能写成官方根因。
+    </div>
+  </div>
+</section>
+
+<!-- ===== 6. 评分模型 ===== -->
+<section class="section" id="score">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag purple">06 · 评分模型</div>
+      <h2>四个维度怎么打分</h2>
+      <p class="sec-desc">第一版用可配置的加权公式，不做复杂模型；权重可在后台调整并记录版本，方便复盘误报。</p>
+    </div>
+
+    <div class="grid-4">
+      <div class="param">
+        <span class="code">热度分</span>
+        <h4>是不是真的在增长</h4>
+        <ul>
+          <li>当日 / 近 7 天新增 Star</li>
+          <li>Star 增速曲线</li>
+          <li>Fork / Star 比例</li>
+          <li>外部讨论数量（可选）</li>
+        </ul>
+      </div>
+      <div class="param">
+        <span class="code">健康分</span>
+        <h4>项目是否可持续维护</h4>
+        <ul>
+          <li>最近提交时间</li>
+          <li>Release 频率、贡献者数量</li>
+          <li>Issue 响应情况</li>
+          <li>是否有测试与 CI</li>
+        </ul>
+      </div>
+      <div class="param">
+        <span class="code">学习分</span>
+        <h4>值不值得花时间读</h4>
+        <ul>
+          <li>README / 架构文档完整度</li>
+          <li>是否有示例项目</li>
+          <li>核心代码规模是否适合阅读</li>
+          <li>是否含可学习的设计模式</li>
+        </ul>
+      </div>
+      <div class="param">
+        <span class="code">风险扣分</span>
+        <h4>需要冷静看待的点</h4>
+        <ul>
+          <li>无 License / 许可不清</li>
+          <li>长期停更、大量自动提交</li>
+          <li>README 过度营销</li>
+          <li>依赖不稳定或明显安全问题</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-title"><span class="num">加权公式（第一版默认）</span></div>
+      <p><strong>总分 = 热度 × 40% + 健康 × 25% + 学习 × 35% − 风险扣分</strong></p>
+      <p class="muted" style="margin-top:8px">权重为初始值，后续根据收藏率、精读率、不感兴趣比例离线调整；每次打分保存规则版本、模型版本与 Prompt 版本，保证结果可复现。</p>
+    </div>
+
+    <div class="cmp" style="margin-top:16px">
+      <table>
+        <thead><tr><th>维度</th><th>主要数据来源</th><th>计算方式</th><th>低分时的处理</th></tr></thead>
+        <tbody>
+          <tr><td>热度</td><td>Star/Fork 快照、增长曲线</td><td>归一化后加权</td><td>降权，避免一日热度项目占坑</td></tr>
+          <tr><td>健康</td><td>提交、Release、Issue、贡献者</td><td>规则阈值 + 打分</td><td>标记低活跃，不推荐精读</td></tr>
+          <tr><td>学习</td><td>文档、示例、代码规模</td><td>规则打分为主，模型辅助标注</td><td>仅做速览，不进精读清单</td></tr>
+          <tr><td>风险</td><td>License、提交质量、营销度</td><td>扣分项，可一票过滤</td><td>无 License / 停更直接剔除</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 7. 推文卡片结构 ===== -->
+<section class="section" id="card">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag blue">07 · 推文卡片结构</div>
+      <h2>一条观察卡长什么样</h2>
+      <p class="sec-desc">控制在一屏左右，结论先行；不写公众号长文，每个字段都有明确作用。</p>
+    </div>
+
+    <div class="grid-2">
+      <div class="mock-card">
+        <div class="mock-head">
+          <div class="mock-avatar">RR</div>
+          <div>
+            <div class="mh-name">RepoRadar · 每日开源观察</div>
+            <div class="mh-time">2026-12-23 · 第 10 期</div>
+          </div>
+        </div>
+        <div class="mock-body">
+          <h3>一个把命令行任务编排成 Agent 工作流的轻量运行时</h3>
+          <div class="mock-row"><span class="mr-tag">一句话定位</span><span>面向终端场景的任务编排运行时，不是通用聊天机器人。</span></div>
+          <div class="mock-row"><span class="mr-tag">解决痛点</span><span>把多步命令、工具调用和结果串起来，避免手写一堆脚本胶水。</span></div>
+          <div class="mock-row"><span class="mr-tag">值得看</span><span>状态流转怎么设计、工具调用怎么做边界控制、失败重试如何回退。</span></div>
+          <div class="mock-row"><span class="mr-tag">学习价值</span><span>推荐等级：精读；适合阶段：中级；预计投入：半天；前置：Spring / 命令行工具基础。</span></div>
+          <div class="mock-row"><span class="mr-tag">冷静提醒</span><span>项目早期，API 可能变动；生产案例少，适合学思路不建议直接引入。</span></div>
+          <div class="mock-row"><span class="mr-tag">问题复盘</span><span>近期 1 个已修复案例：升级后自动配置失效，PR 调整注册方式并补兼容测试。</span></div>
+          <div class="mock-tags">
+            <span class="tag">源码阅读</span><span class="tag">编排思路</span><span class="tag">排障训练</span><span class="tag">早期项目</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title"><span class="num">字段定义</span></div>
+          <ul class="clean">
+            <li><b>标题</b>：带观点，不只写项目名；说清它解决什么问题。</li>
+            <li><b>一句话定位</b>：项目本质是什么，不堆形容词。</li>
+            <li><b>解决痛点</b>：从用户场景切入，而不是功能罗列。</li>
+            <li><b>值得看的点</b>：列出 2～3 个能学到的具体设计。</li>
+            <li><b>学习价值</b>：推荐等级、适合阶段、预计投入、前置知识。</li>
+            <li><b>冷静提醒</b>：成熟度、风险、不适合什么人，避免一味吹捧。</li>
+            <li><b>问题复盘</b>：关联的典型 Issue 案例与修复状态。</li>
+          </ul>
+        </div>
+        <div class="note-box green" style="margin-top:16px">
+          <b>展示原则：</b>事实字段（Star、语言、License、提交时间）由程序渲染；模型生成的文字必须能在引用证据中找到依据，Critic 未通过则不上卡。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 8. 数据模型 ===== -->
+<section class="section" id="data">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag purple">08 · 数据模型</div>
+      <h2>核心表设计</h2>
+      <p class="sec-desc">先存原始快照再生成内容；Issue/PR/Commit 与案例关系单独建表，保证可追溯、可复盘。</p>
+    </div>
+    <div class="cmp">
+      <table>
+        <thead><tr><th>表名</th><th>作用</th><th>关键字段（示例）</th></tr></thead>
+        <tbody>
+          <tr><td>source_repo</td><td>仓库基础信息</td><td>仓库名、Owner、语言、License、描述、默认分支</td></tr>
+          <tr><td>repo_daily_snapshot</td><td>每日指标快照</td><td>仓库 ID、日期、Star、Fork、当日新增、7 日增速</td></tr>
+          <tr><td>repo_score</td><td>评分结果</td><td>热度 / 健康 / 学习 / 风险分、总分、规则版本</td></tr>
+          <tr><td>daily_issue</td><td>每日一期</td><td>期号、日期、入选数量、发布状态</td></tr>
+          <tr><td>daily_issue_item</td><td>一期内的项目</td><td>期 ID、仓库 ID、排序、推荐等级</td></tr>
+          <tr><td>repo_article</td><td>项目观察卡</td><td>定位、痛点、看点、学习建议、冷静提醒、Prompt/模型版本</td></tr>
+          <tr><td>repo_issue</td><td>Issue 原始快照</td><td>编号、标题、状态、标签、创建/关闭时间、评论数</td></tr>
+          <tr><td>repo_pr</td><td>PR 信息</td><td>编号、是否合并、合并时间、改动模块、是否带测试</td></tr>
+          <tr><td>repo_commit</td><td>提交信息</td><td>Commit SHA、信息、变更文件、所属 Release</td></tr>
+          <tr><td>issue_pr_link</td><td>关联关系与可信度</td><td>Issue ID、PR/Commit ID、关联类型（明确/提交/相近/未确认）</td></tr>
+          <tr><td>issue_case</td><td>问题复盘案例</td><td>问题类型、根因摘要、修复思路、学习标签、解决状态</td></tr>
+          <tr><td>issue_case_evidence</td><td>案例引用证据</td><td>评论、文件、diff 片段、来源链接</td></tr>
+          <tr><td>repo_problem_map</td><td>问题地图聚合</td><td>模块 / 问题类型、出现次数、趋势</td></tr>
+          <tr><td>user_feedback</td><td>用户行为反馈</td><td>仓库 / 案例 ID、行为类型（收藏/已读/不感兴趣/精读）</td></tr>
+          <tr><td>generation_task</td><td>生成任务状态</td><td>任务类型、状态、重试次数、错误信息、检查点</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note-box blue" style="margin-top:16px">
+      <b>快照要求：</b>Issue 评论可能被修改删除、PR 可能被重新打开，因此必须保存当时的原始快照；文章绑定快照版本、规则版本、模型版本与 Prompt 版本，保证结论可复现。
+    </div>
+  </div>
+</section>
+
+<!-- ===== 9. 模型边界与防幻觉 ===== -->
+<section class="section">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag orange">09 · 模型边界与防幻觉</div>
+      <h2>哪些能交给模型，哪些不能</h2>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="num g">程序 / 规则负责</span></div>
+        <ul class="clean">
+          <li>Star、Fork、语言、License、提交时间、Issue/PR 状态等事实。</li>
+          <li>评分、过滤、排序、入选阈值等确定性判断。</li>
+          <li>Issue 与 PR/Commit 的关联依据与可信度分级。</li>
+          <li>证据引用、版本记录与任务状态流转。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="num o">模型负责</span></div>
+        <ul class="clean">
+          <li>基于已有证据做语义归纳：问题类型、修复思路、学习建议。</li>
+          <li>把 README 与讨论转成易懂的项目介绍和卡点提示。</li>
+          <li>生成草稿后由 Critic 复核：是否夸大、是否缺依据、是否编造。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note-box" style="margin-top:16px">
+      <b>硬性约束：</b>没有工具返回的文件、提交、日志，模型不能编造；证据不足时输出「暂不能确认根因与修复方式」；模型输出的功能点必须能在输入材料中找到依据，否则 Critic 打回。
+    </div>
+  </div>
+</section>
+
+<!-- ===== 10. 分期路线 ===== -->
+<section class="section" id="roadmap">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag green">10 · 分期路线</div>
+      <h2>三期落地，先跑通再做闭环</h2>
+    </div>
+    <div class="roadmap">
+      <div class="phase">
+        <div class="ph-num">PHASE 1 · 能看</div>
+        <h4>核心可用版本</h4>
+        <ul>
+          <li>每日采集 GitHub 候选并保存快照</li>
+          <li>评分规则选出 10 个项目</li>
+          <li>生成基础项目观察卡</li>
+          <li>前端推文流 + 详情页展示</li>
+          <li>MySQL 落库，支持手动重新生成</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <div class="ph-num">PHASE 2 · 可信</div>
+        <h4>工程兜底与复核</h4>
+        <ul>
+          <li>Writer + Critic 双角色生成</li>
+          <li>Issue / PR / Commit 关联与复盘案例</li>
+          <li>任务状态机、检查点、超时与重试</li>
+          <li>人工审核后台与误报标记</li>
+          <li>收藏、已读、不感兴趣行为入库</li>
+        </ul>
+      </div>
+      <div class="phase">
+        <div class="ph-num">PHASE 3 · 差异化</div>
+        <h4>选一个方向做深</h4>
+        <ul>
+          <li>问题地图：按模块 / 类型聚合问题分布</li>
+          <li>主题日报：AI Agent、Java、数据库、工具链分流</li>
+          <li>周复盘：区分持续增长与一日热度项目</li>
+          <li>个性化流：按反馈调整候选与权重</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 11. 非功能与风险 ===== -->
+<section class="section">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag blue">11 · 非功能需求与风险</div>
+      <h2>需要提前规避的坑</h2>
+    </div>
+    <div class="cmp">
+      <table>
+        <thead><tr><th>类别</th><th>风险 / 约束</th><th>应对方式</th></tr></thead>
+        <tbody>
+          <tr><td>API 配额</td><td>GitHub 接口有频率限制，全量拉详情成本高</td><td>先批量选项目，只对入选项拉详情；限流重试与缓存</td></tr>
+          <tr><td>模型成本</td><td>README / 讨论全文塞给模型，token 与延迟高</td><td>先抽关键字段与摘要，只送必要证据；命中缓存复用</td></tr>
+          <tr><td>误报风险</td><td>把用户猜测当根因、把相近时间当已修复</td><td>可信度分级 + Critic 复核 + 证据不足标记未确认</td></tr>
+          <tr><td>数据时效</td><td>Issue/PR 后续可能变更或重新打开</td><td>保存原始快照，文章绑定版本，不依赖事后实时查询</td></tr>
+          <tr><td>稳定性</td><td>第三方接口失败、构建超时、任务中断</td><td>任务表状态机、检查点、最大重试次数、失败转人工</td></tr>
+          <tr><td>合规边界</td><td>不自动在他人仓库留言或操作</td><td>第一版只读分析，不写回 GitHub；工具权限白名单</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note-box green" style="margin-top:16px">
+      <b>技术栈建议：</b>后端 Spring Boot 3 + Java 17；Agent 用 LangChain4j 或 Spring AI；任务调度 XXL-JOB；缓存与锁 Redis；存储 MySQL；前端第一版做只读内容流即可，不必引入复杂框架。
+    </div>
+  </div>
+</section>
+
+<!-- ===== 12. 面试讲法 ===== -->
+<section class="section">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-tag purple">12 · 面试讲法速记</div>
+      <h2>一句话讲清这个项目</h2>
+    </div>
+    <div class="card">
+      <p>我做的是一个面向开发者的开源项目观察原型，不是爬 Trending 让模型写简介。它每天保存项目快照，按热度、维护健康、学习价值和风险打分筛选，再基于 README、Issue、PR、Commit 这些证据生成观察卡；模型只做归纳，事实由程序取，Issue 与修复的关联按可信度分级。前端按推文流展示，并用收藏、已读、不感兴趣回流优化筛选。重点练的是数据管道、内容质量控制和产品闭环，而不是单纯调大模型。</p>
+    </div>
+    <div class="legend" style="margin-top:16px">
+      <span><i class="dot" style="background:var(--blue)"></i>确定性逻辑归规则</span>
+      <span><i class="dot" style="background:var(--orange)"></i>模型只归纳不编造</span>
+      <span><i class="dot" style="background:var(--green)"></i>人工审核把关</span>
+      <span><i class="dot" style="background:var(--purple)"></i>反馈数据闭环</span>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

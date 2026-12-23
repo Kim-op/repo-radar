@@ -1,0 +1,8 @@
+# 本地开发：打印 SQL，方便对照表结构
+mybatis-flex:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+logging:
+  level:
+    com.reporadar: debug
