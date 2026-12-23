@@ -8,7 +8,7 @@
 
 ```
 repo-radar/
-├── docs/                       项目约定、需求分析、模块顺序、设计决策
+├── docs/                       项目约定、需求分析、模块顺序、接口文档规范、设计决策
 ├── sql/                        建表脚本（按版本号）
 ├── repo-radar-server/          后端 Spring Boot 3 / Java 17 / MyBatis Flex
 │   └── src/main/java/com/reporadar/
@@ -52,6 +52,8 @@ mvn spring-boot:run
 ```
 
 验证：打开 http://127.0.0.1:8089/api/health ，`db` 字段为 `UP` 即连通。
+
+接口文档：http://127.0.0.1:8089/doc.html （Knife4j，按模块分成 8 个分组，规范见 `docs/04-接口文档规范.md`）
 
 可选环境变量：
 

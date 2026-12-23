@@ -33,6 +33,27 @@ management:
       exposure:
         include: health,info
 
+# 接口文档：/doc.html（Knife4j 界面），/v3/api-docs（OpenAPI JSON）
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+  default-flat-param-object: true
+  packages-to-scan: com.reporadar
+
+knife4j:
+  enable: true
+  # 生产环境建议关掉：设置 production: true
+  production: false
+  setting:
+    language: zh_cn
+    enable-version: true
+    enable-open-api: false
+    swagger-model-name: 数据模型
+
 radar:
   github:
     base-url: https://api.github.com
