@@ -53,6 +53,12 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
+        <!-- 连接池 + 事务（MyBatis Flex 的 starter 不自带 HikariCP，必须显式引入） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+
         <!-- ORM：MyBatis Flex -->
         <dependency>
             <groupId>com.mybatis-flex</groupId>
