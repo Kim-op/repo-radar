@@ -1,0 +1,19 @@
+# ============================================================================
+# application-local.yml 的模板 —— 这个文件进仓库，给 clone 下来的人看
+# 用法：复制一份改名成 application-local.yml，把值换成自己的，然后不要提交它
+# ============================================================================
+
+spring:
+  datasource:
+    # MySQL 口令
+    password: "your-mysql-password"
+  data:
+    redis:
+      password: ""
+
+radar:
+  github:
+    # 留空走匿名（60 次/小时）；填个人访问令牌升到 5000 次/小时
+    token: ""
+  llm:
+    api-key: ""
