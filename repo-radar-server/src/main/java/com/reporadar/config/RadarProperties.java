@@ -22,6 +22,8 @@ public class RadarProperties {
         private String baseUrl = "https://api.github.com";
         private String token = "";
         private Duration timeout = Duration.ofSeconds(10);
+        /** 失败重试次数（不含首次），只对 429 和 5xx 重试 */
+        private int maxRetry = 2;
     }
 
     /** 大模型接入配置，按 OpenAI 兼容协议，可切换供应商 */
@@ -47,5 +49,12 @@ public class RadarProperties {
         private int casePerRepo = 3;
         /** 每日流水线触发时间，默认早上 7 点 */
         private String cron = "0 0 7 * * ?";
+
+        /** 候选渠道 A：近 N 天新建的仓库 */
+        private int collectNewDays = 30;
+        /** 候选渠道 B：近 N 天有推送的仓库 */
+        private int collectActiveDays = 7;
+        /** 候选渠道 B 的最低 Star 门槛，避免抓到没人用的仓库 */
+        private int minStarActive = 500;
     }
 }
