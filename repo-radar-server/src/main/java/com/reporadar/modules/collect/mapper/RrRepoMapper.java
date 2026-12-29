@@ -6,6 +6,9 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDate;
+import java.util.List;
+
 /**
  * 仓库表 Mapper。
  * <p>
@@ -24,4 +27,23 @@ public interface RrRepoMapper extends BaseMapper<RrRepo> {
      */
     @Select("SELECT * FROM rr_repo WHERE github_repo_id = #{githubRepoId} AND deleted = 0 LIMIT 1")
     RrRepo selectByGithubRepoId(@Param("githubRepoId") Long githubRepoId);
+
+    /**
+     * 查某一天的所有候选仓库（M2 清洗的数据来源）。
+     * <p>
+     * 为什么用 JOIN 而不是"先查候选、再按 id 批量查仓库"：
+     * 一次 SQL 拿到全部字段，50 条数据也是毫秒级；拆两步要多一次往返，
+     * 而且第二步还要处理 IN 列表长度（以后候选变多就得考虑分批）。
+     * <p>
+     * 手写 SQL 必须自己带 r.deleted = 0——逻辑删除只在 BaseMapper 的自动方法里生效。
+     */
+    @Select("""
+            SELECT r.*
+            FROM rr_repo_candidate c
+            JOIN rr_repo r ON r.id = c.repo_id
+            WHERE c.candidate_date = #{candidateDate}
+              AND r.deleted = 0
+            ORDER BY c.source_type, c.source_rank
+            """)
+    List<RrRepo> selectByCandidateDate(@Param("candidateDate") LocalDate candidateDate);
 }
