@@ -16,4 +16,9 @@ radar:
     # 留空走匿名（60 次/小时）；填个人访问令牌升到 5000 次/小时
     token: ""
   llm:
+    # 默认供应商是 DeepSeek（base-url / model 在 application.yml，非隐私）
+    # 这里只放密钥：https://platform.deepseek.com/api_keys 申请，形如 sk-xxxx
+    # 只填 key 本体，不要加 "Bearer " 前缀
     api-key: ""
+    # 走第三方中转地址时，把地址也写在这里，避免服务商信息留在公开配置里
+    # base-url: "https://your-proxy.example.com"

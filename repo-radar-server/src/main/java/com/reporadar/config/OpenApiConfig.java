@@ -17,6 +17,7 @@ import java.util.List;
  * 访问地址：/doc.html（Knife4j 界面）、/v3/api-docs（原始 JSON）。
  * 分组 id 用英文（拼进 URL），displayName 用中文（界面展示）。
  * 新增模块时在下面追加一个分组即可，不用改各 Controller。
+ * @author Cammy
  */
 @Configuration
 public class OpenApiConfig {
