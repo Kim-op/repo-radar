@@ -46,4 +46,25 @@ public interface RrRepoMapper extends BaseMapper<RrRepo> {
             ORDER BY c.source_type, c.source_rank
             """)
     List<RrRepo> selectByCandidateDate(@Param("candidateDate") LocalDate candidateDate);
+
+    /**
+     * 查某一天**清洗通过**的仓库（M3 评分的数据来源）。
+     * <p>
+     * 为什么不复用上面的 selectByCandidateDate 再在 Java 里过滤：
+     * ① 过滤条件在清洗结果表里（passed），仓库表本身没有这个信息，Java 里筛还得再查一次清洗结果；
+     * ② 让数据库做过滤，47 条比 50 条看着只差一点，但候选量涨到几千条时差别就明显了；
+     * ③ 更重要的是语义：评分只认"清洗通过"这一个口径，写在 SQL 里，以后谁改评分都绕不过这一关。
+     * <p>
+     * JOIN 用 clean_date（不是 candidate_date）：两者约定按天对齐，但清洗是可以补跑的，
+     * 认清洗自己的日期，才能保证"哪天清洗过、哪天才能评分"。
+     */
+    @Select("""
+            SELECT r.*
+            FROM rr_repo_clean_result c
+            JOIN rr_repo r ON r.id = c.repo_id
+            WHERE c.clean_date = #{cleanDate}
+              AND c.passed = 1
+              AND r.deleted = 0
+            """)
+    List<RrRepo> selectPassedByDate(@Param("cleanDate") LocalDate cleanDate);
 }

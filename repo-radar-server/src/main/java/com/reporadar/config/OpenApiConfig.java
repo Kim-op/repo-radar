@@ -55,34 +55,45 @@ public class OpenApiConfig {
         return build("02-collect", "采集 M1", "/api/collect/**");
     }
 
+    /**
+     * M2 清洗分组。
+     * 分组 id 的序号按"流水线顺序"排：M1 采集 → M2 清洗 → M3 评分 → …
+     * 所以这个组插在 02 和 04 之间，后面几个组的序号整体后移了一位。
+     * 序号只是给人看的，真正决定匹配范围的是路径模式。
+     */
+    @Bean
+    public GroupedOpenApi cleanApi() {
+        return build("03-clean", "清洗 M2", "/api/clean/**");
+    }
+
     @Bean
     public GroupedOpenApi scoreApi() {
-        return build("03-score", "评分 M3", "/api/score/**");
+        return build("04-score", "评分 M3", "/api/score/**");
     }
 
     @Bean
     public GroupedOpenApi issueCaseApi() {
-        return build("04-issue-case", "排障分析 M5", "/api/issue-case/**");
+        return build("05-issue-case", "排障分析 M5", "/api/issue-case/**");
     }
 
     @Bean
     public GroupedOpenApi articleApi() {
-        return build("05-article", "项目卡 M4", "/api/article/**");
+        return build("06-article", "项目卡 M4", "/api/article/**");
     }
 
     @Bean
     public GroupedOpenApi feedApi() {
-        return build("06-feed", "推文流 M6", "/api/feed/**");
+        return build("07-feed", "推文流 M6", "/api/feed/**");
     }
 
     @Bean
     public GroupedOpenApi adminApi() {
-        return build("07-admin", "审核后台 M8", "/api/admin/**");
+        return build("08-admin", "审核后台 M8", "/api/admin/**");
     }
 
     @Bean
     public GroupedOpenApi feedbackApi() {
-        return build("08-feedback", "反馈 M7", "/api/feedback/**");
+        return build("09-feedback", "反馈 M7", "/api/feedback/**");
     }
 
     private GroupedOpenApi build(String group, String displayName, String pathPattern) {
