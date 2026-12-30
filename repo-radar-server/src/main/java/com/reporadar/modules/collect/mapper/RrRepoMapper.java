@@ -67,4 +67,28 @@ public interface RrRepoMapper extends BaseMapper<RrRepo> {
               AND r.deleted = 0
             """)
     List<RrRepo> selectPassedByDate(@Param("cleanDate") LocalDate cleanDate);
+
+    /**
+     * 查某一天**入选**的仓库（M5 排障分析的数据来源）。
+     * <p>
+     * 为什么 M5 只认入选的 10 个：排障分析要给每个入选项目拉 Issue/PR/Commit，
+     * 单个仓库就是几十次 API 调用，全量做既没必要（没人看）也会把配额吃干净。
+     * 口径写在 SQL 里和 M3 的 selected 完全对齐——M5 的输入永远是"昨天的评分结果"，
+     * 评分改了口径，这里自动跟着变。
+     * <p>
+     * 带 score_rule_version 条件：换评分版本后新旧两套结果并存，
+     * 不指定版本会把两套的入选仓库都捞出来（同一仓库可能两次入选）。
+     */
+    @Select("""
+            SELECT r.*
+            FROM rr_repo_score s
+            JOIN rr_repo r ON r.id = s.repo_id
+            WHERE s.score_date = #{scoreDate}
+              AND s.score_rule_version = #{ruleVersion}
+              AND s.selected = 1
+              AND r.deleted = 0
+            ORDER BY s.total_score DESC
+            """)
+    List<RrRepo> selectSelectedByDate(@Param("scoreDate") LocalDate scoreDate,
+                                      @Param("ruleVersion") String ruleVersion);
 }
