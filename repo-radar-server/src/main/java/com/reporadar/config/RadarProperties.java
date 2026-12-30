@@ -18,6 +18,8 @@ public class RadarProperties {
     private Pipeline pipeline = new Pipeline();
     private Clean clean = new Clean();
     private Score score = new Score();
+    private IssueCase issueCase = new IssueCase();
+    private Article article = new Article();
 
     /** GitHub 只读接口配置（红线：不允许任何写操作） */
     @Data
@@ -115,6 +117,74 @@ public class RadarProperties {
          * （真正的一票否决在 M2 清洗里，比如无 License 直接剔除）。
          */
         private int maxRiskPenalty = 40;
+    }
+
+    /**
+     * 排障分析参数（M5）。
+     * <p>
+     * 这里放的全是"配额旋钮"：每个仓库拉多少 Issue、每条 Issue 拉多少评论、拉多少 PR/Commit。
+     * 因为 M5 是全程唯一"按条数烧 API 配额"的模块，调这几个数就直接决定跑一次要多久、吃多少配额，
+     * 必须能在不改代码的情况下压下来（GitHub 核心端点限额 5000 次/小时）。
+     * <p>
+     * 判档口径（什么算有堆栈、什么算 STRONG）故意不放进配置：
+     * 那是"规则本身"，改它等于换了一套证据标准，应该改 ruleVersion 而不是悄悄调个数字。
+     */
+    @Data
+    public static class IssueCase {
+        /** 规则版本，跟着案例一起落库；判定口径一变就必须换版本号 */
+        private String ruleVersion = "CASE_V1";
+
+        /** 每个仓库拉多少条 Issue（按最近更新倒序）。默认 30：够覆盖一个月内的讨论，又不会一次吃太多配额 */
+        private int issuePerRepo = 30;
+
+        /** 每条候选 Issue 拉多少条评论。默认 20：超过 20 条还看不出结论的，本身就不适合做案例 */
+        private int commentPerIssue = 20;
+
+        /** 每个仓库拉多少条 PR。默认 20：只关心"最近谁在修东西" */
+        private int prPerRepo = 20;
+
+        /** 每个仓库拉多少条 Commit。默认 20：PR 的合并提交必然在最近的提交里 */
+        private int commitPerRepo = 20;
+
+        /**
+         * 每仓库最终成案数量。默认 3，和验收标准「每个入选项 2~3 个案例」对齐。
+         * 注意它和 pipeline.case-per-repo 是两个用途：那个是流水线级的总量口径，
+         * 这个是本模块的成案上限，M5 以本配置为准（yml 里覆盖同一个值保持一致）。
+         */
+        private int casePerRepo = 3;
+
+        /**
+         * 候选池倍数：粗排时按"成案数 × 倍数"挑 Issue 去拉评论。
+         * 为什么要放大：粗排只看正文，看不到评论里的报错，
+         * 放大 2 倍能把"正文一般但评论里有干货"的样本捞回来；再大就纯浪费配额了。
+         */
+        private int candidateMultiplier = 2;
+    }
+
+    /**
+     * 项目卡生成参数（M4）。
+     * <p>
+     * 模型连接参数（base-url / api-key / model / timeout）在 {@link Llm} 里，
+     * 这里只放"生成流程"的旋钮：喂多少证据、打回后重写几轮。
+     * Prompt 版本号故意不放配置：它是代码里的常量（PromptTemplates 里的 WRITER_V1/CRITIC_V1），
+     * 改 Prompt 必须改代码并走提交，避免"yml 里悄悄换了提示词，历史案例对不上版本"。
+     */
+    @Data
+    public static class Article {
+        /** Critic 打回后，Writer 带着意见重写的最大轮数（不含第一次）。1 = 最多写两轮、评两次 */
+        private int reviseRounds = 1;
+
+        /** 喂给 Writer 的 M5 案例条数上限（按证据等级排序后的前 N 条） */
+        private int caseLimit = 3;
+
+        /** 证据包总字符上限，超了截断，防止 token 爆炸（DeepSeek 按 token 计费） */
+        private int evidenceCharLimit = 6000;
+
+        /** 单个案例引用原文的最大字符数，避免一条长评论把证据包撑爆 */
+        private int quoteCharLimit = 300;
+
+        /** 生成后是否直接置为 APPROVED（默认 false：必须 Critic 通过才 APPROVED，且 M4 永不 PUBLISHED） */
+        private boolean autoApprove = false;
     }
 
 }
