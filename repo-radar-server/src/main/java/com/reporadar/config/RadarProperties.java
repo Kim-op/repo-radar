@@ -17,6 +17,7 @@ public class RadarProperties {
     private Llm llm = new Llm();
     private Pipeline pipeline = new Pipeline();
     private Clean clean = new Clean();
+    private Score score = new Score();
 
     /** GitHub 只读接口配置（红线：不允许任何写操作） */
     @Data
@@ -87,5 +88,33 @@ public class RadarProperties {
                 "coupon code", "discount code", "promo code", "buy now");
     }
 
+    /**
+     * 评分筛选参数（M3）。
+     * <p>
+     * 这里只放"运营会想调的旋钮"：三个维度的权重、风险扣分上限、规则版本。
+     * 各维度内部的判档（比如"停更 30 天算几分"）不放进配置——
+     * 那些是评分口径的一部分，改它等于换了一套评分模型，本来就必须升版本号，
+     * 放在代码里跟着版本一起走，看代码就知道当前版本到底怎么算，不用回头翻 yml。
+     */
+    @Data
+    public static class Score {
+        /** 规则版本，随评分结果落库。权重一改就必须改版本号，否则新旧结果混在一张表里没法比 */
+        private String ruleVersion = "SCORE_V1";
+
+        /** 热度权重。默认 0.40，对应需求分析里"总分 = 热度×40% + 健康×25% + 学习×35% − 风险" */
+        private double heatWeight = 0.40;
+        /** 健康权重 0.25 */
+        private double healthWeight = 0.25;
+        /** 学习权重 0.35 */
+        private double learningWeight = 0.35;
+
+        /**
+         * 风险扣分上限。
+         * 必须封顶：几条扣分项叠起来能把高分仓库直接打成负数，
+         * 那种结果没有信息量，还会让排序失真。封顶后风险只是"压一压"，不会一票否决
+         * （真正的一票否决在 M2 清洗里，比如无 License 直接剔除）。
+         */
+        private int maxRiskPenalty = 40;
+    }
 
 }

@@ -81,3 +81,39 @@ radar:
     issue-days: 30
     case-per-repo: 3
     cron: "0 0 7 * * ?"
+  # M2 清洗参数（之前漏配，一直靠代码默认值跑，本次补齐）
+  clean:
+    rule-version: CLEAN_V1
+    stale-days: 180
+    min-star: 1000
+    min-description-length: 20
+    marketing-star-ceiling: 1000
+    bot-suffixes:
+      - "[bot]"
+      - "-bot"
+      - "_bot"
+    bot-logins:
+      - github-actions
+      - dependabot
+      - renovate
+      - greenkeeper
+      - pull
+    marketing-keywords:
+      - 加微信
+      - 扫码
+      - 免费领取
+      - 限时优惠
+      - 私信
+      - 代做
+      - 接单
+      - coupon code
+      - discount code
+      - promo code
+      - buy now
+  # M3 评分参数：权重与风险扣分上限可调，改了必须同时改 rule-version
+  score:
+    rule-version: SCORE_V1
+    heat-weight: 0.40
+    health-weight: 0.25
+    learning-weight: 0.35
+    max-risk-penalty: 40
