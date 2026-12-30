@@ -73,7 +73,9 @@ public class OpenApiConfig {
 
     @Bean
     public GroupedOpenApi issueCaseApi() {
-        return build("05-issue-case", "排障分析 M5", "/api/issue-case/**");
+        // 路径是 /api/issuecase（一个词），不是 /api/issue-case：
+        // 模块包名叫 issuecase，接口前缀跟着包名走，避免"包叫 A、路径叫 B"两套写法
+        return build("05-issue-case", "排障分析 M5", "/api/issuecase/**");
     }
 
     @Bean

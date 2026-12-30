@@ -117,3 +117,19 @@ radar:
     health-weight: 0.25
     learning-weight: 0.35
     max-risk-penalty: 40
+  # M5 排障分析参数：这几个数直接决定跑一次花多少 GitHub 配额（核心端点 5000 次/小时）
+  issuecase:
+    rule-version: CASE_V1
+    issue-per-repo: 30
+    comment-per-issue: 20
+    pr-per-repo: 20
+    commit-per-repo: 20
+    case-per-repo: 3
+    candidate-multiplier: 2
+  # M4 项目卡生成参数：模型连接在 radar.llm（DeepSeek OpenAI 兼容协议）
+  article:
+    revise-rounds: 1
+    case-limit: 3
+    evidence-char-limit: 6000
+    quote-char-limit: 300
+    auto-approve: false
