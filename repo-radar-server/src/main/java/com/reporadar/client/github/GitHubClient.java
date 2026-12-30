@@ -1,7 +1,6 @@
 package com.reporadar.client.github;
 
-import com.reporadar.client.github.dto.GitHubRepoItem;
-import com.reporadar.client.github.dto.GitHubSearchResponse;
+import com.reporadar.client.github.dto.*;
 import com.reporadar.common.exception.BusinessException;
 import com.reporadar.common.exception.ErrorCode;
 import com.reporadar.config.RadarProperties;
@@ -17,6 +16,8 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -32,6 +33,9 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 public class GitHubClient {
+
+    /** /pulls 每页条数：单页响应越小，慢网下越不容易被掐断 */
+    private static final int PR_PAGE_SIZE = 10;
 
     private final RadarProperties props;
 
@@ -91,6 +95,108 @@ public class GitHubClient {
             log.warn("GitHub 搜索结果不完整，query={}，total={}", query, response.getTotalCount());
         }
         return response.getItems();
+    }
+
+    /**
+     * 拉仓库的 Issue 列表。
+     * <p>
+     * state=all 而不是只拉 open：排障案例大多是"已经关掉的"，只拉 open 等于把最好的样本扔掉。
+     * since 用"最近 N 天更新过"过滤，避免一次把几千条历史 Issue 全拉下来。
+     * <p>
+     * 注意：返回里会混入 PR（GitHub 把 PR 当 Issue 存），调用方必须自己过滤。
+     */
+    public List<GitHubIssueItem> listIssues(String owner, String repo, String state, String sort,
+                                            int perPage, OffsetDateTime since) {
+        UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/repos/{owner}/{repo}/issues")
+                .queryParam("state", state)
+                .queryParam("sort", sort)
+                .queryParam("direction", "desc")
+                .queryParam("per_page", Math.min(perPage, 100));
+        if (since != null) {
+            // 用 Instant 的 ISO 形式（2026-11-30T00:00:00Z）：GitHub 的 since 要求 ISO-8601，
+            // 带 Z 的最保险，不受本机时区影响
+            builder.queryParam("since", since.toInstant().toString());
+        }
+        URI uri = builder.encode().buildAndExpand(owner, repo).toUri();
+        GitHubIssueItem[] items = getWithRetry(uri, GitHubIssueItem[].class,
+                "拉 Issue " + owner + "/" + repo);
+        return items == null ? List.of() : List.of(items);
+    }
+
+    /**
+     * 拉某条 Issue 的评论。
+     * <p>
+     * 只在"这条 Issue 已经判定为候选案例"时才调用——
+     * 每条 Issue 单独一次请求，30 条 Issue 就是 30 次配额，不加选择地拉会白白吃掉配额。
+     */
+    public List<GitHubIssueCommentItem> listIssueComments(String owner, String repo, int issueNumber,
+                                                          int perPage) {
+        URI uri = UriComponentsBuilder.fromPath("/repos/{owner}/{repo}/issues/{number}/comments")
+                .queryParam("per_page", Math.min(perPage, 100))
+                .encode()
+                .buildAndExpand(owner, repo, issueNumber)
+                .toUri();
+        GitHubIssueCommentItem[] items = getWithRetry(uri, GitHubIssueCommentItem[].class,
+                "拉 Issue 评论 " + owner + "/" + repo + "#" + issueNumber);
+        return items == null ? List.of() : List.of(items);
+    }
+
+    /**
+     * 拉 PR 列表。
+     * <p>
+     * 用 state=all：已合并的 PR 才是"真被修了"的证据，只拉 open 会丢掉几乎所有有价值的关系。
+     * <p>
+     * 为什么要分页而不是一次拉满 20 条：/pulls 返回的每条 PR 都内嵌 head / base 两个完整的仓库对象，
+     * 单页 20 条的响应普遍 200KB 以上。本机到 api.github.com 的下行实测只有 6~10KB/s，
+     * 这种大响应会在读超时之前被连接掐断，Jackson 报 "Unexpected end-of-input"，
+     * 整个仓库的排障采集直接失败。改成每页 {@link #PR_PAGE_SIZE} 条翻页：单页响应砍半，
+     * 想拿多少条就翻多少页，代价只多一两次配额。
+     */
+    public List<GitHubPullItem> listPulls(String owner, String repo, String state, String sort, int perPage) {
+        int want = Math.min(perPage, 100);
+        int pageSize = Math.min(PR_PAGE_SIZE, want);
+        int pages = (want + pageSize - 1) / pageSize;
+
+        List<GitHubPullItem> all = new ArrayList<>(want);
+        for (int page = 1; page <= pages; page++) {
+            URI uri = UriComponentsBuilder.fromPath("/repos/{owner}/{repo}/pulls")
+                    .queryParam("state", state)
+                    .queryParam("sort", sort)
+                    .queryParam("direction", "desc")
+                    .queryParam("per_page", pageSize)
+                    .queryParam("page", page)
+                    .encode()
+                    .buildAndExpand(owner, repo)
+                    .toUri();
+            GitHubPullItem[] items = getWithRetry(uri, GitHubPullItem[].class,
+                    "拉 PR " + owner + "/" + repo + " 第 " + page + " 页");
+            if (items == null || items.length == 0) {
+                break;
+            }
+            all.addAll(List.of(items));
+            if (items.length < pageSize) {
+                // 这一页没拉满，说明已经是最后一页，不用再白跑一次请求
+                break;
+            }
+        }
+        return all;
+    }
+
+    /**
+     * 拉最近提交。
+     * <p>
+     * 不传 since：默认分支的最近 N 条就是"这个项目这两天在动什么"的最好摘要，
+     * 而 PE 想要的是"修复这次问题的那次提交"，它必然落在最近的提交里。
+     */
+    public List<GitHubCommitItem> listCommits(String owner, String repo, int perPage) {
+        URI uri = UriComponentsBuilder.fromPath("/repos/{owner}/{repo}/commits")
+                .queryParam("per_page", Math.min(perPage, 100))
+                .encode()
+                .buildAndExpand(owner, repo)
+                .toUri();
+        GitHubCommitItem[] items = getWithRetry(uri, GitHubCommitItem[].class,
+                "拉 Commit " + owner + "/" + repo);
+        return items == null ? List.of() : List.of(items);
     }
 
     /**
