@@ -58,6 +58,28 @@
             </div>
           </div>
 
+          <!--
+            迷你星标折线：行宽了以后仓库名和分数之间空出一大片，
+            这里放"最近涨得快不快"。数据来自榜单接口的 starTrend（同一张每日快照表），
+            点数不足 2 个时整块不渲染——一个点连不成趋势。
+            线本身横向铺满剩余宽度（preserveAspectRatio="none"），描边靠 non-scaling-stroke 保持 1.8px 不跟着拉粗
+          -->
+          <div v-if="row.spark" class="row-trend">
+            <svg class="spark" :viewBox="`0 0 ${SPARK_W} ${SPARK_H}`" preserveAspectRatio="none" role="img"
+                 :aria-label="`${row.fullName} 星标趋势：${row.spark.from} 到 ${row.spark.to}，共 ${row.spark.delta >= 0 ? '涨' : '跌'} ${Math.abs(row.spark.delta)}`">
+              <path :d="row.spark.area" class="spark-area" />
+              <path :d="row.spark.line" class="spark-line" vector-effect="non-scaling-stroke" />
+              <path :d="row.spark.tip" class="spark-tip" vector-effect="non-scaling-stroke" />
+              <title>{{ row.spark.from }} → {{ row.spark.to }}：{{ row.spark.delta >= 0 ? '+' : '' }}{{ fmt(row.spark.delta) }} ★</title>
+            </svg>
+            <span class="spark-cap">
+              <b :class="{ 'is-down': row.spark.delta < 0 }">
+                {{ row.spark.delta >= 0 ? '+' : '' }}{{ fmt(row.spark.delta) }}
+              </b>
+              <span class="spark-days">{{ row.spark.days }} 天</span>
+            </span>
+          </div>
+
           <div class="row-score">
             <span class="total">{{ num(row.totalScore) }}</span>
             <span class="score-sub">
@@ -127,12 +149,62 @@ const running = ref(false)
 
 // 分数统一保留两位，null 安全
 const num = (v) => (v == null ? '-' : Number(v).toFixed(2))
+// 千分位必须显式指定 en-US：默认 locale 在部分环境会给中文分隔符，225794 读不出量级
+const fmt = (v) => Number(v ?? 0).toLocaleString('en-US')
+
+// 迷你折线的画布：宽固定 128（行高 62 里塞得下一张 32 高的线），坐标自己算，不用图表库
+const SPARK_W = 128
+const SPARK_H = 32
+const SPARK_PAD = 3
+
+/**
+ * 把一条 starTrend 算成可直接渲染的几何。
+ * 三个要点和详情页大图完全一致：
+ * 1）横轴按真实日期比例定位，不按下标等距——快照经常断档（12-24 直接跳到 12-30），
+ *    等距会把"1 天涨 1754"和"6 天涨 4313"画成一样陡，等于在图里说谎；
+ * 2）纵轴 min/max 并留 12% 顶空，否则大数仓库的线会贴边，斜率看不出来；
+ * 3）点数 < 2 直接返回 null（span 为 0 会除零，一个点也连不成趋势）。
+ */
+function buildSpark(trend) {
+  const list = trend || []
+  if (list.length < 2) return null
+  const t0 = Date.parse(list[0].date)
+  const t1 = Date.parse(list[list.length - 1].date)
+  const span = Math.max(t1 - t0, 86400000)
+  const vals = list.map((p) => Number(p.starCount))
+  const min = Math.min(...vals)
+  const max = Math.max(...vals)
+  const top = min + (max - min || 1) * 1.12
+  const points = list.map((p) => ({
+    ...p,
+    x: SPARK_PAD + ((Date.parse(p.date) - t0) / span) * (SPARK_W - SPARK_PAD * 2),
+    y: (SPARK_H - SPARK_PAD) - ((Number(p.starCount) - min) / (top - min)) * (SPARK_H - SPARK_PAD * 2)
+  }))
+  const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+  const base = SPARK_H - SPARK_PAD
+  const area = `${line} L${points[points.length - 1].x.toFixed(1)} ${base} L${points[0].x.toFixed(1)} ${base} Z`
+  return {
+    points,
+    line,
+    area,
+    // 线尾的短竖线当"当前值"标记：圆点在横向拉伸的坐标里会变成椭圆，竖线不会
+    tip: `M${points[points.length - 1].x.toFixed(1)} ${(points[points.length - 1].y - 4).toFixed(1)} L${points[points.length - 1].x.toFixed(1)} ${(points[points.length - 1].y + 4).toFixed(1)}`,
+    last: points[points.length - 1],
+    from: list[0].date,
+    to: list[list.length - 1].date,
+    // 首尾差值和跨了几天：绝对值比百分比好读，读者要的是"这段时间涨了多少"
+    delta: Number(list[list.length - 1].starCount) - Number(list[0].starCount),
+    days: Math.round((t1 - t0) / 86400000)
+  }
+}
 
 // 分成「入选」和「其余候选」两个分组：分组感靠卡片之间的分组标签撑起来，
 // 也顺手把「哪些进了日报」这件事讲清楚了；空组不渲染
+// 折线几何在这里一次算完挂到行上，模板里只取现成的 path，不在 v-for 里反复算
 const groups = computed(() => {
-  const selected = rows.value.filter((r) => r.selected === 1)
-  const rest = rows.value.filter((r) => r.selected !== 1)
+  const withSpark = rows.value.map((r) => ({ ...r, spark: buildSpark(r.starTrend) }))
+  const selected = withSpark.filter((r) => r.selected === 1)
+  const rest = withSpark.filter((r) => r.selected !== 1)
   return [
     { key: 'selected', label: '入选', rows: selected },
     { key: 'rest', label: '其余候选', rows: rest }

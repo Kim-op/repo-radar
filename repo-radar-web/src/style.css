@@ -798,6 +798,81 @@ td {
   color: var(--ink-2);
 }
 
+/* 榜单行的迷你星标折线：填住仓库名与分数之间那片空白。
+   做法是让它吃掉剩余宽度（flex:1），仓库名那一块改成按内容宽度、最多占 44%，
+   否则 .row-main 会把空白全吞掉、折线还是被挤到最右边，中间照样是空的 */
+.score-page .row-main {
+  flex: 0 1 auto;
+  max-width: 44%;
+}
+
+.row-trend {
+  flex: 1 1 auto;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 12px 0 6px;
+}
+
+.spark {
+  flex: 1 1 auto;
+  width: auto;
+  height: 32px;
+  display: block;
+  overflow: visible;
+}
+
+.spark-area {
+  fill: rgba(45, 182, 214, 0.16);
+}
+
+/* 横轴被拉伸过（preserveAspectRatio="none"），描边在元素上再声明一次
+   vector-effect="non-scaling-stroke"，这样线不会被拉成斜切的一条粗带 */
+.spark-line {
+  fill: none;
+  stroke: #1a90b2;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 线尾的"当前值"短竖线：拉伸坐标系里画圆会变椭圆，竖线不会 */
+.spark-tip {
+  fill: none;
+  stroke: #1a90b2;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.spark-cap {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.spark-cap b {
+  font-size: 12.5px;
+  line-height: 15px;
+  font-weight: 700;
+  color: var(--cyan-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 掉了就换洋红：这一列是行里唯一带方向的数字，颜色得跟着方向走 */
+.spark-cap b.is-down {
+  color: var(--magenta);
+}
+
+.spark-days {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
 .row-score {
   flex-shrink: 0;
   display: flex;
@@ -1193,6 +1268,13 @@ td {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+/* 宽度不够时先收折线再收分项分：折线是补充信息，分数才是榜单的主语 */
+@media (max-width: 860px) {
+  .row-trend {
+    display: none;
+  }
 }
 
 @media (max-width: 700px) {
