@@ -35,6 +35,7 @@
           <!-- 主体区点击进详情；按钮单独 stop，避免点置顶时跳走 -->
           <div class="shelf-main" @click="open(item)">
             <div class="shelf-row-top">
+              <RepoAvatar :full-name="item.repoFullName" :size="24" />
               <span class="shelf-name">{{ item.repoFullName }}</span>
               <span v-if="item.pinned" class="shelf-pin-tag">置顶</span>
               <span class="shelf-type">{{ typeLabel(item.feedbackType) }}</span>
@@ -62,6 +63,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getShelf, pinShelfItem, removeShelfItem } from '../api/shelf'
+import RepoAvatar from '../components/RepoAvatar.vue'
 
 const router = useRouter()
 
