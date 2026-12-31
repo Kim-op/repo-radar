@@ -182,18 +182,15 @@
                 class="cal-day"
                 :class="{ 'cal-day--on': c.selected, 'cal-day--live': c.available && !c.selected }"
                 :disabled="!c.available"
-                :title="c.available ? `${c.date} 有刊期` : `${c.date} 没有刊期`"
+                :aria-label="c.date"
                 @click="pick(c.date)"
               >
                 {{ c.day }}
               </button>
             </template>
           </div>
-
-          <p class="cal-hint">
-            <template v-if="dates.length">带点的日子有刊期 · 共 {{ dates.length }} 期</template>
-            <template v-else>还没有发布过任何一期</template>
-          </p>
+          <!-- 原来这里还有一行"带点的日子有刊期 · 共 N 期"：日历本身的底色已经把这件事说完了，
+               再加一句解释等于用文字复述图形，删掉 -->
         </section>
 
         <section class="card rail-card">
@@ -1343,14 +1340,6 @@ onMounted(async () => {
 
 .cal-day--blank {
   cursor: default;
-}
-
-.cal-hint {
-  margin: 8px 0 0;
-  text-align: center;
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--ink-3);
 }
 
 /* 刊期状态小标（从删掉的日期条搬过来） */
