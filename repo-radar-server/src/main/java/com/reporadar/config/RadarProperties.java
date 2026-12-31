@@ -16,6 +16,7 @@ public class RadarProperties {
     private GitHub github = new GitHub();
     private Llm llm = new Llm();
     private Pipeline pipeline = new Pipeline();
+    private Collect collect = new Collect();
     private Clean clean = new Clean();
     private Score score = new Score();
     private IssueCase issueCase = new IssueCase();
@@ -61,6 +62,36 @@ public class RadarProperties {
         private int collectActiveDays = 7;
         /** 候选渠道 B 的最低 Star 门槛，避免抓到没人用的仓库 */
         private int minStarActive = 500;
+    }
+
+    /**
+     * 采集渠道参数（M1 的"三档配额"补丁）。
+     * <p>
+     * 为什么单独抽一个配置类而不是塞进 Pipeline：
+     * Pipeline 里的 candidateSize / cron 是"每天跑多少、几点跑"，属于流水线节奏；
+     * 这里全是"候选池怎么捞"，属于采集策略。两件事分开，调策略时不会误碰节奏。
+     * <p>
+     * 开关 {@code enabled}：关闭时完全走原来的"两条渠道 + 各取一半"逻辑，代码不动、行为不变。
+     * 也就是说这套改造**只靠改配置就能开和关**，不需要改代码、不需要回滚提交。
+     */
+    @Data
+    public static class Collect {
+        /** 三档配额总开关：false = 回到原来的两渠道采集（老逻辑完整保留） */
+        private boolean triTierEnabled = true;
+
+        /** 第一档"当日/最新新建"：近 N 天创建的仓库，默认 2 天（含当天，避免时区导致当天为空） */
+        private int newDays = 2;
+        /** 第二档"本周新建"：近 N 天创建，默认 7 天 */
+        private int weekDays = 7;
+        /** 第三档"活跃老项目"：近 N 天有推送，默认 30 天 */
+        private int activeDays = 30;
+
+        /** 第一档配额（条） */
+        private int quotaNew = 20;
+        /** 第二档配额（条） */
+        private int quotaWeek = 15;
+        /** 第三档配额（条） */
+        private int quotaActive = 15;
     }
 
     /** 清洗去重参数（M2）。阈值全部可配，是为了调参时不用改代码、不用重新编译 */

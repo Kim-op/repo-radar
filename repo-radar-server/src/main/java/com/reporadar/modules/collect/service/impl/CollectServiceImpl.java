@@ -14,6 +14,8 @@ import com.reporadar.modules.collect.mapper.RrGenerationTaskMapper;
 import com.reporadar.modules.collect.mapper.RrRepoCandidateMapper;
 import com.reporadar.modules.collect.mapper.RrRepoDailySnapshotMapper;
 import com.reporadar.modules.collect.mapper.RrRepoMapper;
+import com.reporadar.modules.collect.rule.CollectQueryPlanner;
+import com.reporadar.modules.collect.rule.CollectQueryPlanner.QueryPlan;
 import com.reporadar.modules.collect.service.CollectService;
 import com.reporadar.modules.collect.vo.CandidateVO;
 import com.reporadar.modules.collect.vo.CollectResultVO;
@@ -139,12 +141,30 @@ public class CollectServiceImpl implements CollectService {
 
 
     /**
-     * 拉候选：两条搜索渠道，合并去重后截断到目标数量。
+     * 拉候选：分两条路，靠配置开关切换。
+     * <p>
+     * 为什么保留两套而不是直接替换：
+     * 三档配额是新策略，线上表现（尤其是 GitHub 搜索在"当日创建"窗口下会不会一条都没有）
+     * 得跑几天才看得准；留一条配置开关 {@code radar.collect.tri-tier-enabled=false} 就能秒回老逻辑，
+     * 不需要回滚代码，也不会把已入库的数据搞乱（两套逻辑写的都是同一批表、同样的唯一键）。
      * <p>
      * 为什么是搜索而不是 Trending：GitHub Trending 没有官方 API，抓 HTML 既脆弱又违背"只读 API"的约定；
      * 用 search 的 created/pushed 语法能近似表达"近期冒头"和"近期活跃"两种信号。
      */
     private List<CandidateHit> fetchCandidates(LocalDate today) {
+        if (!props.getCollect().isTriTierEnabled()) {
+            return fetchLegacy(today);
+        }
+        return fetchTriTier(today);
+    }
+
+    /**
+     * 老逻辑（原样保留）：两条渠道、各取 candidateSize/2，合并去重后截断。
+     * <p>
+     * 已知缺陷：近 30 天窗口每天只滑动一天、按 star 倒序取前 50，结果几乎是同一批仓库
+     * （实测 4 天 201 条候选只对应 62 个不同仓库）。所以这段只作为"回退路径"存在，不再演进。
+     */
+    private List<CandidateHit> fetchLegacy(LocalDate today) {
         RadarProperties.Pipeline pipeline = props.getPipeline();
         int target = pipeline.getCandidateSize();
         int perQuery = Math.max(target / 2, 10);
@@ -155,42 +175,86 @@ public class CollectServiceImpl implements CollectService {
         String activeQuery = "pushed:>" + activeFrom + " stars:>=" + pipeline.getMinStarActive() + " fork:false";
 
         Map<Long, CandidateHit> merged = new LinkedHashMap<>();
-        collectInto(merged, newQuery, perQuery);
-        collectInto(merged, activeQuery, perQuery);
+        collectInto(merged, newQuery, perQuery, Integer.MAX_VALUE);
+        collectInto(merged, activeQuery, perQuery, Integer.MAX_VALUE);
 
+        List<CandidateHit> result = truncate(merged, target);
+        log.info("候选采集(LEGACY)：渠道A({})={}，渠道B({})={}，去重后={}，截断后={}",
+                newQuery, perQuery, activeQuery, perQuery, merged.size(), result.size());
+        return result;
+    }
+
+    /**
+     * 新逻辑：三档配额（当日/最新新建 → 本周新建 → 活跃老项目）。
+     * <p>
+     * 与老逻辑的关键差别不是"多一条渠道"，而是**每档都有独立配额**：
+     * 老逻辑里"新"和"活跃"各取一半，活跃渠道按 star 排序天然吸走名额，新项目只能捡剩下的；
+     * 三档配额则保证新面孔有固定席位（默认 20 条）。
+     */
+    private List<CandidateHit> fetchTriTier(LocalDate today) {
+        RadarProperties.Pipeline pipeline = props.getPipeline();
+        RadarProperties.Collect cfg = props.getCollect();
+        int target = pipeline.getCandidateSize();
+
+        List<QueryPlan> plans = CollectQueryPlanner.triTier(
+                today, cfg, pipeline.getMinStarActive(), target);
+
+        Map<Long, CandidateHit> merged = new LinkedHashMap<>();
+        // 按 NEW → WEEK → ACTIVE 的顺序合并：先到先得，最新的档位一定占到名额
+        for (QueryPlan plan : plans) {
+            int before = merged.size();
+            if (plan.quota() > 0) {
+                collectInto(merged, plan.query(), plan.quota(), plan.quota());
+            }
+            log.info("候选采集(TRI)：档位={} query=[{}] 允许={} 实际新增={} 池内={}",
+                    plan.tier(), plan.query(), plan.quota(), merged.size() - before, merged.size());
+        }
+
+        List<CandidateHit> result = truncate(merged, target);
+        log.info("候选采集(TRI)：去重后={}，截断后={}", merged.size(), result.size());
+        return result;
+    }
+
+    /** 截断到目标数量；抽出来是因为两条路径都要用，且都在截断后打日志 */
+    private List<CandidateHit> truncate(Map<Long, CandidateHit> merged, int target) {
         List<CandidateHit> result = new ArrayList<>(merged.values());
         if (result.size() > target) {
             result = new ArrayList<>(result.subList(0, target));
         }
-        log.info("候选采集：渠道A({})={}，渠道B({})={}，去重后={}，截断后={}",
-                newQuery, perQuery, activeQuery, perQuery, merged.size(), result.size());
         return result;
     }
 
     /**
      * 按单条 query 拉一次 GitHub 搜索结果，并入公共候选池 merged。
      *
-     * @param merged  公共候选池（由 fetchCandidates 新建后逐渠道传入），key 为 github repo id；
-     *                渠道 A、B 共用同一个 map，同一仓库只入池一次，先到先得
-     * @param query   GitHub 搜索语法串，如 "created:>=2026-12-10 fork:false"，决定本渠道捞哪批仓库
-     * @param perPage 本渠道单页拉取条数，对应 fetchCandidates 里算好的 perQuery（约为目标候选数的一半）
+     * @param merged   公共候选池（由 fetchCandidates 新建后逐渠道传入），key 为 github repo id；
+     *                 各档位共用同一个 map，同一仓库只入池一次，先到先得
+     * @param query    GitHub 搜索语法串，如 "created:>=2026-12-10 fork:false"，决定本渠道捞哪批仓库
+     * @param perPage  本渠道单页拉取条数（请求 GitHub 时用）
+     * @param maxAdd   本渠道最多允许新增几条（三档配额就靠这个参数落地；老逻辑传 Integer.MAX_VALUE 表示不限制）
      */
-    private void collectInto(Map<Long, CandidateHit> merged, String query, int perPage) {
+    private void collectInto(Map<Long, CandidateHit> merged, String query, int perPage, int maxAdd) {
         // 第一步：调 GitHub 搜索接口——按 query 过滤、按 stars 倒序，只取前 perPage 条
         List<GitHubRepoItem> items = gitHubClient.searchRepos(query, "stars", perPage);
         // 第二步：rank 计数器从 0 起，配合循环内"先自增再判断"，第一条命中就是第 1 名
         int rank = 0;
+        int added = 0;
         for (GitHubRepoItem item : items) {
             // 排名自增放在跳过判断之前：被跳过的仓库也占名次，保持与 GitHub 返回顺序的真实对应
             rank++;
             // 第三步：两层过滤——
             //   ① id 为空说明返回数据异常，直接跳过，不要让脏数据进库；
-            //   ② merged 已含同 id，说明另一个渠道先发现了它，按先到先得丢弃本条
+            //   ② merged 已含同 id，说明另一个档位先发现了它，按先到先得丢弃本条
             if (item.getId() == null || merged.containsKey(item.getId())) {
                 continue;
             }
-            // 第四步：组装一条候选命中（原始数据 + 来源 SEARCH + 本渠道站内排名 + 命中关键词），按 repo id 放入候选池
+            // 第四步：配额用完就停。不 break 掉整个循环，是为了让日志里的 rank 仍对应 GitHub 真实顺序
+            if (added >= maxAdd) {
+                continue;
+            }
+            // 第五步：组装一条候选命中（原始数据 + 来源 SEARCH + 本渠道站内排名 + 命中关键词），按 repo id 放入候选池
             merged.put(item.getId(), new CandidateHit(item, CandidateSourceType.SEARCH, rank, query));
+            added++;
         }
     }
 
