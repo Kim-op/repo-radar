@@ -110,6 +110,8 @@
 
           <div class="row-main">
             <div class="row-title">
+              <!-- 头像和读者端保持一致：审核时一排看下去，靠头像就能认出是哪个项目 -->
+              <RepoAvatar :full-name="it.repoFullName" :size="24" />
               <!-- 预览走 M6 的详情页：审核时想读全文，不用切回读者首页 -->
               <router-link
                 class="repo repo-link"
@@ -189,6 +191,7 @@ import {
 } from '../api/admin'
 import { getFeedbackSummary } from '../api/feedback'
 import { runPipeline, getPipelineStatus } from '../api/pipeline'
+import RepoAvatar from '../components/RepoAvatar.vue'
 
 const issues = ref([])
 const selectedId = ref(null)

@@ -47,6 +47,7 @@
 
           <div class="row-main">
             <div class="row-title">
+              <RepoAvatar :full-name="row.fullName" :size="24" />
               <span class="repo">{{ row.fullName }}</span>
             </div>
             <div class="row-sub">
@@ -93,6 +94,7 @@
       >
         <span class="stat-rank">{{ i + 1 }}</span>
         <span class="stat-count">{{ s.selectedCount }}<em>次</em></span>
+        <RepoAvatar :full-name="s.fullName" :size="22" />
         <div class="stat-main">
           <span class="repo">{{ s.fullName }}</span>
           <span class="stat-sub">
@@ -111,6 +113,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { runScore, getRanking, getSelectStat } from '../api/score'
+import RepoAvatar from '../components/RepoAvatar.vue'
 
 // 默认看今天
 const date = ref(new Date().toISOString().slice(0, 10))

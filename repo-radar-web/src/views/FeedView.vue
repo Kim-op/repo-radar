@@ -92,7 +92,11 @@
                 <span class="fc-score">{{ num(heroItem.totalScore) }}<em>分</em></span>
               </div>
 
-              <h3 class="fc-name">{{ heroItem.repoFullName }}</h3>
+              <!-- 项目名前面挂 owner 的 GitHub 头像：一眼看出"这是谁的项目"，比只读 owner/repo 一串字母快 -->
+              <h3 class="fc-name">
+                <RepoAvatar :full-name="heroItem.repoFullName" :size="34" />
+                <span class="fc-name-text">{{ heroItem.repoFullName }}</span>
+              </h3>
 
               <p class="fc-intro">{{ heroItem.oneLineIntro || '暂无一句话简介' }}</p>
 
@@ -127,7 +131,10 @@
                   <span class="fc-score">{{ num(cell.it.totalScore) }}<em>分</em></span>
                 </div>
 
-                <h3 class="fc-name">{{ cell.it.repoFullName }}</h3>
+                <h3 class="fc-name">
+                  <RepoAvatar :full-name="cell.it.repoFullName" :size="26" />
+                  <span class="fc-name-text">{{ cell.it.repoFullName }}</span>
+                </h3>
 
                 <p class="fc-intro">{{ cell.it.oneLineIntro || '暂无一句话简介' }}</p>
 
@@ -206,6 +213,7 @@
             :to="{ name: 'repo-detail', params: { id: s.repoId } }"
           >
             <span class="rail-rank">{{ i + 1 }}</span>
+            <RepoAvatar :full-name="s.fullName" :size="20" />
             <span class="rail-name">{{ s.fullName }}</span>
             <span class="rail-count">{{ s.selectedCount }} 次</span>
           </router-link>
@@ -237,6 +245,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getDaily, getDates } from '../api/feed'
+import RepoAvatar from '../components/RepoAvatar.vue'
 import { getSelectStat, getDailyTrend, getRanking } from '../api/score'
 
 const route = useRoute()
@@ -931,6 +940,21 @@ onMounted(async () => {
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink);
+  /* 名字左边多了一枚 owner 头像，所以 h3 从"截断盒子"改成"横向排布"，
+     截断交给里面的 .fc-name-text，头像自己不会被压扁 */
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.fc-name .repo-avatar {
+  /* 27px 行高的第一行比头像中线略高一点，抬 1px 让图标和首行文字看起来同高 */
+  margin-top: 1px;
+}
+
+.fc-name-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1027,6 +1051,7 @@ onMounted(async () => {
 .feed-card--l .fc-name {
   font-size: 26px;
   line-height: 34px;
+  gap: 10px;
 }
 
 .feed-card--l .fc-score {
@@ -1082,6 +1107,7 @@ onMounted(async () => {
     /* 头号卡项目名继续放大到 28，与普通卡的 21 保持清晰的层级差 */
     font-size: 28px;
     line-height: 36px;
+    gap: 12px;
   }
 
   .feed-card--hero .fc-intro {

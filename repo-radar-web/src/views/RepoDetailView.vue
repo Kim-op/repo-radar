@@ -5,7 +5,9 @@
     <!-- 仓库头部：GitHub 原文信息 + 当期评分，让人先确认“这是什么项目、值多少分” -->
     <header class="page-title detail-title">
       <h1>
-        {{ repo.repoFullName || '加载中…' }}
+        <!-- 详情页头像给到 40：这一页是"单个项目"的主场，头像是它最便宜的辨识标志 -->
+        <RepoAvatar v-if="repo.repoFullName" :full-name="repo.repoFullName" :size="40" />
+        <span class="detail-name">{{ repo.repoFullName || '加载中…' }}</span>
         <!-- 用 GitHub 官方 mark 图标替代 "GitHub" 文字：胶囊本来就在标题右侧，图标比三个字母更省地方、也更像原生入口。
            去掉文字后必须补 aria-label/title，否则读屏和悬浮提示都没有信息（图标本身不可读） -->
       <a
@@ -205,6 +207,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRepoDetail } from '../api/feed'
 import { getFeedbackState, toggleFeedback } from '../api/feedback'
+import RepoAvatar from '../components/RepoAvatar.vue'
 
 const route = useRoute()
 
