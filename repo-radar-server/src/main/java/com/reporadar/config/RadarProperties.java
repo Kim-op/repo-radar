@@ -56,6 +56,22 @@ public class RadarProperties {
         /** 每日流水线触发时间，默认早上 7 点 */
         private String cron = "0 0 7 * * ?";
 
+        /**
+         * 一键出刊总开关。
+         * true = 定时任务跑整条链（M1→M2→M3→M5→M4→M8 发布），也就是"不用人守着"；
+         * false = 定时任务只跑 M1 采集，后面五步照旧手动，也就是改造前的老行为。
+         * <p>
+         * 两个定时任务用 {@code @ConditionalOnProperty} 互斥注册，所以任何时刻只有一个 cron 在跑，
+         * 不会出现"整链和单采集同时开跑、抢同一批候选"的重复采集。
+         */
+        private boolean chainEnabled = true;
+
+        /** 整链跑完是否自动发布当天刊期。false = 停在待审，交给审核后台人工发 */
+        private boolean chainAutoPublish = true;
+
+        /** 整链里 M4 是否强制重新生成。false = 已有卡片跳过（省 token）；true = 全部重写 */
+        private boolean chainForceArticle = false;
+
         /** 候选渠道 A：近 N 天新建的仓库 */
         private int collectNewDays = 30;
         /** 候选渠道 B：近 N 天有推送的仓库 */

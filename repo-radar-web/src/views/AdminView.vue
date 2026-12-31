@@ -4,6 +4,47 @@
       <h1>审核后台</h1>
     </header>
 
+    <!-- 一键出刊：把 M1→M8 串起来跑一遍。放最上面是因为它是"整期从无到有"的入口，
+         下面的刊期列表是"已经跑出来的东西"，顺序上先有动作后有结果 -->
+    <section class="card pipe-card">
+      <div class="pipe-head">
+        <div class="pipe-lead">
+          <div class="pipe-title">一键出刊</div>
+          <div class="pipe-sub">采集 → 清洗 → 评分 → 排障 → 写卡 → 发布，一条链跑完；断了会停在断点，前面的成果不回滚</div>
+        </div>
+        <button class="act act--primary pipe-btn" :disabled="pipeBusy" @click="doRunPipeline">
+          {{ pipeBusy ? '运行中…' : '跑今天的整链' }}
+        </button>
+      </div>
+
+      <p v-if="pipeError" class="pipe-err">{{ pipeError }}</p>
+
+      <template v-if="pipeRun">
+        <div class="pipe-meta">
+          <!-- 运行中 status 还是 null，这时候不渲染空胶囊，否则会留一个 18px 的空壳 -->
+          <span
+            v-if="pipeRun.status"
+            class="tag"
+            :class="pipeRun.status === 'SUCCESS' ? '' : pipeRun.status === 'FAILED' ? 'tag--none' : 'tag--time'"
+          >{{ PIPE_LABEL[pipeRun.status] || pipeRun.status }}</span>
+          <span class="pipe-time">{{ pipeRun.startTime }} → {{ pipeRun.endTime || '…' }}</span>
+          <span class="pipe-cost">{{ (pipeRun.costMs / 1000).toFixed(1) }}s</span>
+        </div>
+        <p v-if="pipeRun.message" class="pipe-hint">{{ pipeRun.message }}</p>
+
+        <ol class="pipe-steps">
+          <li v-for="s in pipeRun.steps" :key="s.stage" class="pipe-step" :class="'is-' + (s.status || '').toLowerCase()">
+            <span class="pipe-stage">{{ s.stage }}</span>
+            <span class="pipe-name">{{ s.name }}</span>
+            <span class="pipe-detail">{{ s.detail || (s.status === 'RUNNING' ? '执行中…' : '') }}</span>
+            <span class="pipe-step-cost">{{ s.costMs ? (s.costMs / 1000).toFixed(1) + 's' : '' }}</span>
+          </li>
+        </ol>
+      </template>
+
+      <p v-else class="pipe-hint">还没跑过整链。点右边按钮跑一次，或者等每天 7:00 的定时任务。</p>
+    </section>
+
     <!-- 刊期列表：一行一期，右边直接给发布/下架按钮 -->
     <div class="group-label">
       <span class="group-name">刊期</span>
@@ -147,6 +188,7 @@ import {
   regenerateItem,
 } from '../api/admin'
 import { getFeedbackSummary } from '../api/feedback'
+import { runPipeline, getPipelineStatus } from '../api/pipeline'
 
 const issues = ref([])
 const selectedId = ref(null)
@@ -155,6 +197,17 @@ const editingId = ref(null)
 const rejectReason = ref('')
 const feedback = ref({ total: 0, byType: {}, labels: {}, notInterested: [] })
 const busy = ref(false)
+
+// 一键出刊的状态：pipeRun 是后端最近一次整链快照，pipeBusy 只管"按钮是否可点"
+const pipeRun = ref(null)
+const pipeBusy = ref(false)
+const pipeError = ref('')
+const PIPE_LABEL = {
+  SUCCESS: '六步全成',
+  PARTIAL: '跑完但有跳过',
+  FAILED: '中途失败',
+  BUSY: '上一次还在跑',
+}
 
 const STATUS_LABEL = { APPROVED: '已通过', PENDING: '待审', REJECTED: '已驳回', MISSING: '缺卡' }
 const statusLabel = (s) => STATUS_LABEL[s] || s
@@ -255,8 +308,56 @@ const doRegenerate = async (it) => {
   }
 }
 
+// ===== 一键出刊 =====
+const loadPipeStatus = async () => {
+  // 状态接口只是"看一下"，挂掉不能影响审核后台本身可用
+  try {
+    pipeRun.value = await getPipelineStatus()
+  } catch {
+    /* 忽略 */
+  }
+}
+
+const doRunPipeline = async () => {
+  if (pipeBusy.value) return
+  pipeBusy.value = true
+  pipeError.value = ''
+  // 整链要跑几分钟，靠轮询看进度：后端边跑边更新快照，这里显示的是真进度而不是假进度条
+  const timer = setInterval(loadPipeStatus, 2500)
+  try {
+    const run = await runPipeline()
+    if (run) pipeRun.value = run
+    if (run && (run.status === 'FAILED' || run.status === 'BUSY')) {
+      pipeError.value = run.message || '整链没有跑成功'
+    }
+    // 成功或部分成功都要刷新下面的刊期列表：出刊这件事已经改变了列表里的发布状态
+    if (run && (run.status === 'SUCCESS' || run.status === 'PARTIAL')) {
+      await refresh()
+    }
+  } catch (e) {
+    pipeError.value = e.message || '整链请求失败（看后端日志 run8089.log）'
+  } finally {
+    clearInterval(timer)
+    await loadPipeStatus()
+    pipeBusy.value = false
+  }
+}
+
 onMounted(async () => {
-  await loadIssues()
-  if (issues.value.length) await select(issues.value[0].id)
+  // 三步各自兜住异常：整链状态、刊期列表、明细任何一个接口偶发失败，
+  // 都不该把后面的渲染一起带走（之前出现过"状态卡有了、刊期却是 0 期"的白屏式残缺）
+  await loadPipeStatus()
+  try {
+    await loadIssues()
+  } catch (e) {
+    console.warn('刊期列表加载失败', e)
+  }
+  if (issues.value.length) {
+    try {
+      await select(issues.value[0].id)
+    } catch (e) {
+      console.warn('刊期明细加载失败', e)
+    }
+  }
 })
 </script>

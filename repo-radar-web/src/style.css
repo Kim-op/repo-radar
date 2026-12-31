@@ -1555,3 +1555,151 @@ td {
   }
 }
 
+
+/* ===== 一键出刊（M1→M8 整链入口，放审核后台顶部） ===== */
+.pipe-card {
+  padding: 16px 18px 6px;
+  margin: 10px 0 4px;
+}
+
+.pipe-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pipe-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.2px;
+}
+
+.pipe-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ink-3);
+}
+
+/* 按钮不跟着标题换行：窄屏时它会自己下移到右边，而不是把标题挤成两行 */
+.pipe-btn {
+  flex: none;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+.pipe-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.pipe-time {
+  font-size: 12px;
+  color: rgba(58, 47, 42, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipe-cost {
+  font-size: 12px;
+  color: rgba(58, 47, 42, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.pipe-hint {
+  margin: 8px 0 10px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ink-3);
+}
+
+.pipe-err {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--magenta-deep);
+}
+
+/* 时间线：六行等宽对齐，模块号和耗时用等宽数字，扫的时候不用来回对位 */
+.pipe-steps {
+  margin: 6px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.pipe-step {
+  display: grid;
+  grid-template-columns: 34px 84px 1fr 52px;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.pipe-step:first-child {
+  border-top: 0;
+}
+
+.pipe-stage {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cyan-deep);
+  letter-spacing: 0.2px;
+}
+
+.pipe-name {
+  color: var(--ink);
+  opacity: 0.78;
+}
+
+/* 这一步写的是"候选 0 / 抓取 47 / 新仓库 0"这种要读的数字，
+   不能像辅助说明那样淡（0.42 在渐变底上几乎看不见） */
+.pipe-detail {
+  color: rgba(58, 47, 42, 0.62);
+  overflow-wrap: anywhere;
+}
+
+.pipe-step-cost {
+  text-align: right;
+  color: rgba(58, 47, 42, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 三态只靠颜色和"模块号"的灰度区分，不加图标：这一块是日志，不是装饰 */
+.pipe-step.is-failed .pipe-stage,
+.pipe-step.is-failed .pipe-detail {
+  color: var(--magenta-deep);
+}
+
+.pipe-step.is-skipped .pipe-stage,
+.pipe-step.is-skipped .pipe-detail {
+  color: var(--oat-deep);
+}
+
+.pipe-step.is-running .pipe-stage {
+  color: var(--yellow-deep);
+}
+
+@media (max-width: 700px) {
+  .pipe-head {
+    flex-wrap: wrap;
+  }
+
+  .pipe-step {
+    grid-template-columns: 30px 72px 1fr;
+  }
+
+  /* 手机上省掉耗时才不至于把 detail 挤成一字一行；耗时在 meta 行有总时长 */
+  .pipe-step-cost {
+    display: none;
+  }
+}

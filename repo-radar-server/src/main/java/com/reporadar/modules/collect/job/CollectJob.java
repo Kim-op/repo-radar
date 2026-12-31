@@ -3,6 +3,7 @@ package com.reporadar.modules.collect.job;
 import com.reporadar.modules.collect.service.CollectService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -13,10 +14,15 @@ import org.springframework.stereotype.Component;
  * 时再换成 XXL-JOB，届时只需把这里的入口换成 XxlJob 注解，服务层不动。
  * <p>
  * cron 从配置读，改时间不用改代码。
+ * <p>
+ * <b>2026-12-31 起它与 {@code PipelineJob} 互斥</b>：整链开关 {@code radar.pipeline.chain-enabled=true}
+ * 时本 bean 不注册（整链自己会先跑 M1）；开关置 false 时本 bean 接管，行为与改造前完全一致。
+ * 换句话说，这个类就是"一键出刊"的备份方案——想退回去，只改一行配置。
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "radar.pipeline.chain-enabled", havingValue = "false")
 public class CollectJob {
 
     private final CollectService collectService;
