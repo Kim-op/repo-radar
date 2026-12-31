@@ -104,6 +104,12 @@ public class OpenApiConfig {
         return build("10-pipeline", "一键出刊", "/api/pipeline/**");
     }
 
+    @Bean
+    public GroupedOpenApi shelfApi() {
+        // 11 号分组：读者侧视图，数据来自 M7 的标记，不产生新内容
+        return build("11-shelf", "我的书架", "/api/shelf/**");
+    }
+
     private GroupedOpenApi build(String group, String displayName, String pathPattern) {
         return GroupedOpenApi.builder()
                 .group(group)

@@ -1703,3 +1703,232 @@ td {
     display: none;
   }
 }
+
+/* ============================================================
+   我的书架（M7 标记的读者侧视图）
+   定位：这是"我自己的东西"，不做营销感——标题一行、分段筛选、行式列表。
+   为什么是行不是卡片墙：书架是拿来"翻和用"的（置顶、移出、进详情），
+   卡片墙适合"逛"；同一个应用里两种密度各有分工。
+   ============================================================ */
+.shelf {
+  padding-top: 8px;
+}
+
+.shelf-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.shelf-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.shelf-total {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* 开关关掉时的说明条：用温和的填充色，不写成报错红 */
+.shelf-off {
+  padding: 16px 18px;
+  border-radius: var(--ios-r-md);
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.shelf-off code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--fill);
+  font-size: 12.5px;
+}
+
+/* ---------- 分栏筛选 ---------- */
+.shelf-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.shelf-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--ios-r-pill);
+  border: 1px solid var(--line);
+  background: var(--glass-control);
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, background 0.18s;
+}
+
+.shelf-tab:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+/* 选中用青蓝实色（书架的主动作色），不用洋红——洋红留给"移出"这类破坏性动作 */
+.shelf-tab.active {
+  color: #fff;
+  border-color: transparent;
+  background: var(--cyan);
+}
+
+.shelf-tab-num {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.66;
+}
+
+.shelf-tab.active .shelf-tab-num {
+  opacity: 0.85;
+}
+
+/* ---------- 列表 ---------- */
+.shelf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shelf-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: start;
+  padding: 16px 18px;
+  border-radius: var(--ios-r-lg);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-card);
+  box-shadow: var(--glass-inner);
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.shelf-row:hover {
+  transform: translateY(-1px);
+  border-color: var(--line-strong);
+}
+
+.shelf-main {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.shelf-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shelf-name {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  word-break: break-all;
+}
+
+/* 置顶标记用亮黄（球鞋后跟刺绣色），在奶白底上最跳 */
+.shelf-pin-tag {
+  padding: 1px 7px;
+  border-radius: var(--ios-r-pill);
+  font-size: 11px;
+  color: var(--yellow-deep);
+  background: var(--yellow-tint);
+}
+
+.shelf-type {
+  padding: 1px 7px;
+  border-radius: var(--ios-r-pill);
+  font-size: 11px;
+  color: var(--ink-2);
+  background: var(--fill);
+}
+
+/* 简介整段显示、不截断：用户明确要求"介绍能显示完全" */
+.shelf-desc {
+  margin: 7px 0 0;
+  font-size: 13.5px;
+  line-height: 1.66;
+  color: var(--ink-2);
+}
+
+.shelf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.shelf-no-card {
+  color: var(--oat-deep);
+}
+
+/* ---------- 行尾动作 ---------- */
+.shelf-acts {
+  display: flex;
+  gap: 6px;
+}
+
+.shelf-act {
+  padding: 6px 12px;
+  border-radius: var(--ios-r-pill);
+  border: 1px solid var(--line);
+  background: var(--glass-control);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.18s, border-color 0.18s;
+}
+
+.shelf-act:hover {
+  color: var(--cyan-deep);
+  border-color: var(--cyan);
+}
+
+.shelf-act--danger:hover {
+  color: var(--magenta-deep);
+  border-color: var(--magenta);
+}
+
+.shelf-empty {
+  padding: 40px 20px;
+  text-align: center;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+
+@media (max-width: 700px) {
+  .shelf-title {
+    font-size: 24px;
+  }
+
+  .shelf-row {
+    grid-template-columns: 1fr;
+  }
+
+  .shelf-acts {
+    justify-content: flex-end;
+  }
+}
