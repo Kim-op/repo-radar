@@ -39,14 +39,22 @@ public class ShelfServiceImpl implements ShelfService {
     /** 本地版单用户，和 M7 用同一个标识 */
     private static final String LOCAL_USER = "local";
 
-    /** 分栏顺序与中文名：顺序即产品语义，改它要一起改前端说明 */
+    /**
+     * 书架上显示的栏（顺序即产品语义，改它要一起改前端说明）。
+     * <p>
+     * 「不感兴趣」默认<b>不在这里</b>：书架是"我留着要看的"，而不感兴趣是"别再推给我"，
+     * 放进书架等于把垃圾桶摆在书架上。它仍然是一个合法的标记（详情页照样能点），
+     * 只是不进书架——要用 switch {@code radar.shelf.show-not-interested=true} 才多出这一栏。
+     */
     private static final Map<String, String> SHELF_TYPES = new LinkedHashMap<>();
+
+    /** 四类合法标记：写操作（移出）的白名单用它，不受"是否显示"影响 */
+    private static final Set<String> ALL_TYPES = Set.of("FAVORITE", "READ_LATER", "READ", "NOT_INTERESTED");
 
     static {
         SHELF_TYPES.put("FAVORITE", "收藏");
         SHELF_TYPES.put("READ_LATER", "稍后读");
         SHELF_TYPES.put("READ", "读过");
-        SHELF_TYPES.put("NOT_INTERESTED", "不感兴趣");
     }
 
     private final RadarProperties props;
@@ -70,14 +78,27 @@ public class ShelfServiceImpl implements ShelfService {
             g.setLabel(e.getValue());
             buckets.put(e.getKey(), g);
         }
+        // 开关打开时才多出「不感兴趣」这一栏，位置固定在最后（它不属于"要看的"那三类）
+        if (props.getShelf().isShowNotInterested()) {
+            ShelfGroupVO g = new ShelfGroupVO();
+            g.setType("NOT_INTERESTED");
+            g.setLabel("不感兴趣");
+            buckets.put("NOT_INTERESTED", g);
+        }
 
         int total = 0;
         for (ShelfMapper.ShelfRow row : rows) {
             ShelfGroupVO g = buckets.get(row.getFeedbackType());
             if (g == null) {
-                // 库里出现了代码不认识的类型（比如以后加了新标记）：跳过并留一条日志，
-                // 而不是把它塞进某一栏里凑数
-                log.warn("书架遇到未知标记类型 {}（repoId={}），已跳过", row.getFeedbackType(), row.getRepoId());
+                if (ALL_TYPES.contains(row.getFeedbackType())) {
+                    // 合法标记但这一栏没开（默认的「不感兴趣」就是这种情况）：静默跳过，不是异常
+                    log.debug("书架隐藏标记类型 {}（repoId={}），可用 radar.shelf.show-not-interested 打开",
+                            row.getFeedbackType(), row.getRepoId());
+                } else {
+                    // 库里出现了代码不认识的类型（比如以后加了新标记）：跳过并留一条日志，
+                    // 而不是把它塞进某一栏里凑数
+                    log.warn("书架遇到未知标记类型 {}（repoId={}），已跳过", row.getFeedbackType(), row.getRepoId());
+                }
                 continue;
             }
             g.getItems().add(toItem(row));
@@ -111,7 +132,7 @@ public class ShelfServiceImpl implements ShelfService {
         if (repoId == null || feedbackType == null) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "repoId 与 feedbackType 都不能为空");
         }
-        if (!SHELF_TYPES.containsKey(feedbackType)) {
+        if (!ALL_TYPES.contains(feedbackType)) {
             // 白名单校验：不然拼个错的类型进来，DELETE 影响 0 行却返回成功，看着像"取消了其实没删"
             throw new BusinessException(ErrorCode.PARAM_ERROR, "未知的标记类型：" + feedbackType);
         }
