@@ -18,8 +18,8 @@
       </div>
     </header>
 
-    <!-- 榜单列多，评分页放宽主容器，其他页保持 780 -->
-    <main class="ios-main" :class="{ 'is-wide': route.path === '/score' }">
+    <!-- 榜单列多、首页是卡片墙，都放宽主容器；详情页/后台保持 780 -->
+    <main class="ios-main" :class="{ 'is-wide': route.path === '/score', 'is-hero': route.path === '/' }">
       <router-view />
     </main>
   </div>

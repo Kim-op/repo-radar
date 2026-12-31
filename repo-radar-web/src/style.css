@@ -260,6 +260,11 @@ td {
   max-width: 1000px;
 }
 
+/* 首页是卡片墙，比榜单再宽一档，三列卡片才铺得开、不显小气 */
+.ios-main.is-hero {
+  max-width: 1120px;
+}
+
 .page-title {
   padding: 4px 4px 16px;
 }
@@ -923,18 +928,50 @@ td {
   flex-wrap: wrap;
 }
 
+/* 头部那行元信息（语言 · ★ · Fork · License · 推送时间）的元素之间原本没有空隙，
+   渲染出来是"TypeScript·★ 225,794·Fork 14,751"，读起来像一串乱码。
+   分隔符统一给左右间距，比在每个模板位置手打空格靠谱（以后加字段自动带上） */
+.detail-title p .dot {
+  margin: 0 7px;
+  color: var(--ink-3);
+}
+
+
+/* GitHub 入口胶囊：文字换成官方 mark 图标后，靠 inline-flex 让图标和箭头垂直居中，
+   图标用 currentColor 跟着胶囊的玫红走，不额外引入第二种颜色 */
 .gh-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   font-size: 13px;
   font-weight: 500;
   color: var(--magenta);
   text-decoration: none;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: var(--ios-r-pill);
   background: var(--magenta-tint);
+  transition: background 0.18s ease, transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 .gh-link:hover {
   background: rgba(212, 38, 111, 0.2);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.gh-mark {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+/* 外链箭头：保留（用户要求），但比图标小一档、略淡，视线先落在 logo 上；
+   translateY(-1px) 是因为 ↗ 这个字形本身重心偏下，按字体基线排会和图标错开半像素 */
+.gh-arrow {
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.9;
+  transform: translateY(-1px);
 }
 
 .detail-toolbar .detail-desc {
@@ -1192,3 +1229,329 @@ td {
     display: none;
   }
 }
+
+/* ============================================================
+   M7 反馈 / M8 审核后台
+   两个模块都是"操作型"页面，沿用 M6 提上来的全局骨架（list-card / ios-row / pill / tag），
+   这里只补三类东西：后台的日期块与操作按钮、驳回输入条、详情页的反馈按钮条。
+   ============================================================ */
+
+/* ---------- M8：刊期行 ---------- */
+.admin-row {
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1),
+    background 0.16s ease, box-shadow 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 选中态不用 hover 的放大，改用左侧洋红竖条 + 白底：一眼看出"正在看哪一期" */
+.admin-row--on {
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 3px 0 0 var(--magenta);
+}
+
+.admin-date {
+  flex-shrink: 0;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-date-main {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.admin-date-year {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+/* ---------- M8：操作按钮 ---------- */
+.admin-acts {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.act {
+  padding: 6px 12px;
+  border-radius: var(--ios-r-pill);
+  border: 1px solid var(--line);
+  background: var(--glass-control);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease,
+    border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.act:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.act:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 主操作走天蓝：和"日期选中""证据充分"同一色系 */
+.act--primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--cyan), var(--cyan-deep));
+  color: #fff;
+  box-shadow: 0 6px 16px -10px rgba(26, 144, 178, 0.7);
+}
+
+/* 危险操作走洋红：下架、确认驳回 */
+.act--danger {
+  border-color: rgba(212, 38, 111, 0.25);
+  background: var(--magenta-tint);
+  color: var(--magenta-deep);
+}
+
+.act--ghost {
+  background: var(--fill-2);
+}
+
+/* ---------- M8：明细行与驳回输入 ---------- */
+.admin-item {
+  align-items: flex-start;
+}
+
+.admin-item:hover {
+  /* 明细行不做放大：里面有输入框，放大时打字跟着抖 */
+  transform: none;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.repo-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.repo-link:hover {
+  color: var(--cyan-deep);
+}
+
+.admin-hint {
+  margin: 0 18px 10px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--yellow-deep);
+}
+
+.reject-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.reject-input {
+  flex: 1;
+  min-width: 220px;
+  padding: 8px 12px;
+  border-radius: var(--ios-r-sm);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--ink);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.reject-input:focus {
+  border-color: var(--magenta);
+  box-shadow: 0 0 0 3px rgba(212, 38, 111, 0.12);
+}
+
+/* ---------- M8：反馈概览 ---------- */
+.admin-fb {
+  padding: 16px 18px;
+}
+
+.fb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fb-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.fb-k {
+  font-size: 12px;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+}
+
+/* ---------- M7：详情页反馈条 ---------- */
+.feedback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 16px;
+}
+
+.fb-title {
+  font-size: 12px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+  margin-right: 2px;
+}
+
+.fb-btn {
+  padding: 6px 13px;
+  border-radius: var(--ios-r-pill);
+  border: 1px solid var(--line);
+  background: var(--glass-control);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.fb-btn:hover {
+  border-color: var(--magenta);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+
+/* 选中态：粉色实底（浅粉 tint + 深洋红字），和球鞋配色的粉一致 */
+.fb-btn--on {
+  border-color: transparent;
+  background: var(--magenta-tint);
+  color: var(--magenta-deep);
+  box-shadow: inset 0 0 0 1px rgba(212, 38, 111, 0.28);
+}
+
+.fb-empty {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* ---------- 详情页：星标趋势 ---------- */
+/* 这块是"仓库自己的历史"，所以放在头部信息下面、反馈条上面：
+   读者先确认这是什么项目（★ 20,491），紧接着看到它是怎么涨上来的。 */
+.star-card {
+  margin-top: 12px;
+  padding: 15px 18px 10px;
+}
+
+.star-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.star-kicker {
+  font-size: 12px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+
+/* 涨幅是这张卡的主角：天蓝加粗，比"当前 20,491"更抢眼 ——
+   当前值读者在标题下那行已经看过一次，这里要回答的是"涨得快不快" */
+.star-delta {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cyan-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.star-span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.star-week {
+  padding: 2px 8px;
+  border-radius: var(--ios-r-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--magenta-deep);
+  background: rgba(242, 167, 195, 0.3);
+}
+
+.star-now {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.star-canvas {
+  margin: 0 -4px;
+}
+
+/* 宽度跟着容器走、高度按 viewBox 比例走：svg 用 viewBox + width:100% 才不会被拉伸变形，
+   所以别加 preserveAspectRatio="none" */
+.star-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.star-x {
+  font-size: 10.5px;
+  fill: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.star-y {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.star-y--end {
+  fill: var(--cyan-deep);
+}
+
+.star-hint {
+  margin: 4px 0 6px;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 700px) {
+  .admin-acts {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .admin-date {
+    width: 44px;
+  }
+
+  .reject-input {
+    min-width: 100%;
+  }
+}
+
