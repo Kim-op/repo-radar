@@ -114,6 +114,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { runScore, getRanking, getSelectStat } from '../api/score'
 import RepoAvatar from '../components/RepoAvatar.vue'
+import { confirmAction } from '../utils/confirmDialog'
 
 // 默认看今天
 const date = ref(new Date().toISOString().slice(0, 10))
@@ -167,6 +168,12 @@ async function loadStats() {
 }
 
 async function handleRun() {
+  // 重跑会覆盖当天的入选名单，先确认再动
+  const ok = await confirmAction(`重跑 ${date.value} 的评分？这一天的入选名单会被重新算一遍。`, {
+    title: '重跑评分',
+    confirmText: '重跑',
+  })
+  if (!ok) return
   running.value = true
   try {
     runResult.value = await runScore(date.value)

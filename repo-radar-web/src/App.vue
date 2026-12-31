@@ -22,6 +22,9 @@
     <main class="ios-main" :class="{ 'is-wide': route.path === '/score', 'is-hero': route.path === '/' }">
       <router-view />
     </main>
+
+    <!-- 站内确认弹窗：全站只挂这一个实例，任何页面 await confirmAction(...) 都弹它 -->
+    <ConfirmDialog />
   </div>
 </template>
 
@@ -29,6 +32,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getShelf } from './api/shelf'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 
 const route = useRoute()
 

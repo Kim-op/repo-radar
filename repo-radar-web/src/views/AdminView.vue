@@ -192,6 +192,7 @@ import {
 import { getFeedbackSummary } from '../api/feedback'
 import { runPipeline, getPipelineStatus } from '../api/pipeline'
 import RepoAvatar from '../components/RepoAvatar.vue'
+import { confirmAction } from '../utils/confirmDialog'
 
 const issues = ref([])
 const selectedId = ref(null)
@@ -257,6 +258,12 @@ const doPublish = async (id) => {
 
 const doUnpublish = async (id) => {
   if (busy.value) return
+  const issue = issues.value.find((i) => i.id === id)
+  const ok = await confirmAction(
+    `下架后读者就打不开 ${issue?.issueDate || '这一期'} 了，卡片内容保留。确定下架？`,
+    { title: '下架刊期', confirmText: '下架', danger: true },
+  )
+  if (!ok) return
   busy.value = true
   try {
     selectedId.value = id
@@ -302,6 +309,12 @@ const doReject = async (it) => {
 
 const doRegenerate = async (it) => {
   if (busy.value) return
+  // 重生成走一次 LLM、覆盖现有标题与观察卡，确认一下再跑
+  const ok = await confirmAction(`重新生成「${it.repoFullName}」的项目卡？现有标题与观察卡会被覆盖。`, {
+    title: '重生成项目卡',
+    confirmText: '重生成',
+  })
+  if (!ok) return
   busy.value = true
   try {
     await regenerateItem(it.itemId)
