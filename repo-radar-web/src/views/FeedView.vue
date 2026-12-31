@@ -15,25 +15,13 @@
       </router-link>
     </header>
 
-    <!-- 日期切换：只列已发布的刊期，草稿不会出现在这里 -->
-    <section class="card toolbar feed-toolbar">
-      <div class="toolbar-left date-pills">
-        <button
-          v-for="d in dates"
-          :key="d"
-          class="date-pill"
-          :class="{ 'date-pill--on': d === issue.date }"
-          @click="pick(d)"
-        >
-          {{ d.slice(5) }}
-        </button>
-        <span v-if="!dates.length" class="pills-empty">还没有发布过任何一期</span>
-      </div>
-      <div class="toolbar-right" v-if="issue.itemCount">
-        <span class="pill">共 {{ issue.itemCount }} 个项目</span>
-        <span class="pill pill--hl">{{ issue.publishStatus === 'PUBLISHED' ? '已发布' : issue.publishStatus }}</span>
-      </div>
-    </section>
+    <!--
+      日期切换已移到右栏的「小日历」里（见下方 aside 顶部）。
+      原来这里是一条通栏日期胶囊条 + 右侧「共 N 个项目 / 已发布」两个泡泡：
+      ① 日期多起来会横向铺一串"一块一块"的方块，越占越宽，还不直观（看不出哪几天有刊期）；
+      ② 右侧那两个数字和右栏「本期刊期」卡重复，删掉不丢信息。
+      现在日期进日历、状态进刊期卡，这一条整块让给首屏内容。
+    -->
 
     <!--
       仪表盘主体：左主栏（趋势图 + 本期入选卡片墙），右栏（历史常客 + 本期刊期卡）。
@@ -46,7 +34,7 @@
           原来是一张大卡（三个大数字格 + 三条粗进度条，占掉 200+px 高），但内容只是"扫一眼就懂"的辅助数字，
           不值得占首屏。现在只剩"入选数 + 均分 + 三个维度"，横排成一行小字，整块 40 多像素高。
           候选数（47）已经去掉：那是流水线内部指标，读者看不到、也不关心，留在评分榜单页给调试用即可。
-          日期不在这里重复（上面的日期条已经有了）。
+          日期不在这里重复（右栏小日历和刊期卡已经各写了一次）。
 
           【A/B 试点】带底色的三维度版本试过一次（section 加 is-tinted），三个彩色格子太抢眼、
           和下面的项目卡抢注意力，已按用户要求退回白底细线版。样式还留在 .stat-strip.is-tinted 作用域里，
@@ -167,8 +155,47 @@
         </section>
       </div>
 
-      <!-- 右栏：历史常客 TOP5 + 本期刊期信息卡（对应参考图右侧的推广小卡） -->
+      <!-- 右栏：小日历（选刊期）+ 历史常客 TOP5 + 本期刊期信息卡 -->
       <aside class="dash-rail">
+        <!--
+          小日历替代了原来那条通栏日期胶囊条。
+          日历的意义不只是"换个样子"：它把"哪几天有刊期"画成了一张图——
+          有稿的日子带点、可选，没稿的日子灰掉不可点，读者一眼看到"这个月更新了几天"，
+          而胶囊条只能从左到右一条条念出来。数据仍来自 /api/feed/dates（只有已发布的刊期）。
+        -->
+        <section class="card rail-card cal-card">
+          <div class="cal-head">
+            <button class="cal-nav" :disabled="!canPrev" @click="shiftMonth(-1)" aria-label="上个月">‹</button>
+            <span class="cal-title">{{ calTitle }}</span>
+            <button class="cal-nav" :disabled="!canNext" @click="shiftMonth(1)" aria-label="下个月">›</button>
+          </div>
+
+          <div class="cal-week">
+            <span v-for="w in WEEK" :key="w">{{ w }}</span>
+          </div>
+
+          <div class="cal-days">
+            <template v-for="c in cells" :key="c.key">
+              <span v-if="!c.date" class="cal-day cal-day--blank"></span>
+              <button
+                v-else
+                class="cal-day"
+                :class="{ 'cal-day--on': c.selected, 'cal-day--live': c.available && !c.selected }"
+                :disabled="!c.available"
+                :title="c.available ? `${c.date} 有刊期` : `${c.date} 没有刊期`"
+                @click="pick(c.date)"
+              >
+                {{ c.day }}
+              </button>
+            </template>
+          </div>
+
+          <p class="cal-hint">
+            <template v-if="dates.length">带点的日子有刊期 · 共 {{ dates.length }} 期</template>
+            <template v-else>还没有发布过任何一期</template>
+          </p>
+        </section>
+
         <section class="card rail-card">
           <div class="rail-head">
             <h3>历史常客</h3>
@@ -191,7 +218,13 @@
 
         <section class="card rail-card rail-issue">
           <span class="rail-kicker">本期刊期</span>
-          <div class="rail-date">{{ issue.date || '暂无刊期' }}</div>
+          <div class="rail-date">
+            {{ issue.date || '暂无刊期' }}
+            <!-- 状态从原来日期条右侧那个"已发布"泡泡搬过来的，信息不丢 -->
+            <span v-if="issue.publishStatus" class="rail-status">
+              {{ issue.publishStatus === 'PUBLISHED' ? '已发布' : issue.publishStatus }}
+            </span>
+          </div>
           <p class="rail-desc">
             {{ issue.itemCount || 0 }} 个项目 · 累计 {{ totalCases }} 个排障案例
             <template v-if="strongCases"> · {{ strongCases }} 个证据充分</template>
@@ -282,6 +315,57 @@ const dims = computed(() => {
 const totalCases = computed(() => items.value.reduce((sum, it) => sum + (Number(it.caseCount) || 0), 0))
 const strongCases = computed(() => items.value.reduce((sum, it) => sum + (Number(it.strongCaseCount) || 0), 0))
 
+// ---------- 右栏小日历（替代原来的日期胶囊条） ----------
+// 周日打头，和系统日历一致；只当作表头用，不参与任何计算
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+// 当前"看"的月份（YYYY-MM），和"选中"的刊期是两件事：可以翻到别的月份看，但选中日不变
+const calMonth = ref('')
+
+const calTitle = computed(() => {
+  if (!calMonth.value) return '—'
+  const [y, m] = calMonth.value.split('-')
+  return `${y} 年 ${Number(m)} 月`
+})
+
+// 有刊期的日子集合：dates 是倒序的 ['2026-12-31','2026-12-30']，用 Set 做 O(1) 判断
+const liveDates = computed(() => new Set(dates.value))
+
+// 前后翻月的边界：只在"有刊期的最早月 ~ 最晚月"之间翻，翻到空月份没有意义
+const monthRange = computed(() => {
+  if (!dates.value.length) return null
+  const sorted = [...dates.value].sort()
+  return { min: sorted[0].slice(0, 7), max: sorted[sorted.length - 1].slice(0, 7) }
+})
+const canPrev = computed(() => !!monthRange.value && calMonth.value > monthRange.value.min)
+const canNext = computed(() => !!monthRange.value && calMonth.value < monthRange.value.max)
+
+const shiftMonth = (delta) => {
+  if (!calMonth.value) return
+  const [y, m] = calMonth.value.split('-').map(Number)
+  const d = new Date(y, m - 1 + delta, 1)
+  calMonth.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+/*
+  日历格子：先补月初空位，再排 1..月末。
+  - available：这一天有已发布刊期 → 可点
+  - selected：就是当前显示的这一期 → 高亮实色
+  没刊期的日子不隐藏、只置灰：留着才能看出"这个月哪天没更新"，比直接不渲染更有信息量。
+*/
+const cells = computed(() => {
+  if (!calMonth.value) return []
+  const [y, m] = calMonth.value.split('-').map(Number)
+  const lead = new Date(y, m - 1, 1).getDay()
+  const daysInMonth = new Date(y, m, 0).getDate()
+  const out = []
+  for (let i = 0; i < lead; i++) out.push({ key: `blank-${i}`, day: '', date: '' })
+  for (let d = 1; d <= daysInMonth; d++) {
+    const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    out.push({ key: date, day: d, date, available: liveDates.value.has(date), selected: date === issue.value.date })
+  }
+  return out
+})
+
 // 拉某一期：日期为空时后端自动给最新一期
 const load = async (date) => {
   const data = await getDaily(date || undefined)
@@ -289,6 +373,8 @@ const load = async (date) => {
   items.value = data.items || []
   // 把当前期写回地址栏，刷新/分享都能停在同一天
   if (data.date) router.replace({ query: { date: data.date } })
+  // 日历翻到"当前这一期"所在的月份：进页面/点日期之后，日历必须和右边内容对得上
+  if (data.date) calMonth.value = data.date.slice(0, 7)
   // 速览卡的三维度均分跟着当期走，单独失败只影响这一张卡
   if (data.date) {
     getRanking(data.date, 50)
@@ -1160,22 +1246,127 @@ onMounted(async () => {
   transform: translateY(-1px) scale(1.02);
 }
 
-/* ---------- 工具条 / 空态 / 脚注 ---------- */
-.feed-toolbar {
+/* ---------- 右栏小日历（替代原日期胶囊条） ---------- */
+.cal-card {
+  padding: 13px 14px 11px;
+}
+
+.cal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 16px 20px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
-.date-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+.cal-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
+/* 翻月箭头：禁用时只降不透明，不消失，避免布局跳一下 */
+.cal-nav {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ios-r-pill);
+  background: var(--fill);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.cal-nav:hover:not(:disabled) {
+  background: var(--cyan-tint);
+  color: var(--cyan-deep);
+}
+
+.cal-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.cal-week,
+.cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.cal-week span {
+  padding-bottom: 4px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+/* 格子用小方块而不是圆形：方块更像"日期格"，圆形在这套 iOS 外观里会被读成按钮 */
+.cal-day {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: default;
+}
+
+/* 有刊期但要等选中：淡青底 + 深青字，和"没刊期"明显区分 */
+.cal-day--live {
+  background: var(--cyan-tint);
+  color: var(--cyan-deep);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cal-day--live:hover {
+  background: rgba(45, 182, 214, 0.28);
+}
+
+/* 当前这一期：实色青蓝，一眼看到自己在哪一天 */
+.cal-day--on {
+  background: var(--cyan);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cal-day--blank {
+  cursor: default;
+}
+
+.cal-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-3);
+}
+
+/* 刊期状态小标（从删掉的日期条搬过来） */
+.rail-status {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: var(--ios-r-pill);
+  background: var(--cyan-tint);
+  color: var(--cyan-deep);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+/* ---------- 工具条 / 空态 / 脚注 ---------- */
 .list-empty {
   padding: 36px 18px;
   text-align: center;
@@ -1244,7 +1435,8 @@ onMounted(async () => {
     line-height: 20px;
   }
 
-  .feed-toolbar {
+  .rail-card,
+  .cal-card {
     padding: 13px 14px;
   }
 

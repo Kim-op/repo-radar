@@ -840,40 +840,8 @@ td {
   padding-bottom: 14px;
 }
 
-.date-pills {
-  gap: 7px;
-}
-
-.date-pill {
-  border: 1px solid var(--line);
-  background: var(--glass-control);
-  color: var(--ink-2);
-  border-radius: var(--ios-r-pill);
-  padding: 6px 13px;
-  font-size: 12.5px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.date-pill:hover {
-  border-color: var(--cyan);
-  color: var(--ink);
-  transform: translateY(-1px);
-}
-
-.date-pill--on {
-  border-color: transparent;
-  background: linear-gradient(135deg, var(--cyan), var(--cyan-deep));
-  color: #fff;
-  box-shadow: 0 6px 16px -8px rgba(26, 144, 178, 0.62);
-}
-
-.pills-empty {
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
+/* 原来的 .date-pills / .date-pill / .pills-empty 已随"日期胶囊条"一起删掉，
+   日期选择改成了首页右栏的小日历（样式在 FeedView.vue 的 .cal-* 里）。 */
 
 .row-tags {
   display: flex;
