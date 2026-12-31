@@ -245,6 +245,9 @@ public class RadarProperties {
     public static class Shelf {
         /** 书架总开关：false = 入口隐藏、接口只回 enabled=false，不查库 */
         private boolean enabled = true;
+
+        /** 是否把「不感兴趣」也摆成一栏：默认 false（那是"别再推给我"，不是"我留着要看的"） */
+        private boolean showNotInterested = false;
     }
 
 }

@@ -63,7 +63,7 @@ class ShelfServiceImplTest {
     }
 
     @Test
-    @DisplayName("分栏：四栏顺序固定，空栏保留，计数只算命中项")
+    @DisplayName("分栏：三栏顺序固定（不感兴趣默认不摆），空栏保留，计数只算命中项")
     void listGroupsOrderAndEmptyBucket() {
         when(mapper.selectShelf("local")).thenReturn(List.of(
                 row(7, "a/b", "READ_LATER"),
@@ -74,7 +74,7 @@ class ShelfServiceImplTest {
 
         assertTrue(vo.isEnabled());
         assertEquals(3, vo.getTotal());
-        assertEquals(List.of("FAVORITE", "READ_LATER", "READ", "NOT_INTERESTED"),
+        assertEquals(List.of("FAVORITE", "READ_LATER", "READ"),
                 vo.getGroups().stream().map(ShelfGroupVO::getType).toList());
         // 没有 READ 数据，但这一栏必须还在（count=0），否则前端标签会跳位
         ShelfGroupVO read = vo.getGroups().get(2);
@@ -85,6 +85,37 @@ class ShelfServiceImplTest {
         // 条目字段要跟着带出来，否则前端只能显示名字
         assertEquals("desc-9", vo.getGroups().get(0).getItems().get(0).getDescription());
         assertEquals(LocalDate.of(2026, 12, 31), vo.getGroups().get(0).getItems().get(0).getFeedbackDate());
+    }
+
+    @Test
+    @DisplayName("不感兴趣默认被书架藏起来：不进任何一栏，也不计入 total")
+    void listHidesNotInterestedByDefault() {
+        when(mapper.selectShelf("local")).thenReturn(List.of(
+                row(7, "a/b", "FAVORITE"),
+                row(1, "x/y", "NOT_INTERESTED")));
+
+        ShelfListVO vo = service.list();
+
+        assertEquals(1, vo.getTotal());
+        assertEquals(3, vo.getGroups().size());
+        assertTrue(vo.getGroups().stream().flatMap(g -> g.getItems().stream())
+                .noneMatch(i -> "NOT_INTERESTED".equals(i.getFeedbackType())));
+    }
+
+    @Test
+    @DisplayName("开关打开后「不感兴趣」排在最后一栏，且能正常计入")
+    void listShowsNotInterestedWhenSwitchOn() {
+        props.getShelf().setShowNotInterested(true);
+        when(mapper.selectShelf("local")).thenReturn(List.of(
+                row(7, "a/b", "FAVORITE"),
+                row(1, "x/y", "NOT_INTERESTED")));
+
+        ShelfListVO vo = service.list();
+
+        assertEquals(2, vo.getTotal());
+        assertEquals(4, vo.getGroups().size());
+        assertEquals("NOT_INTERESTED", vo.getGroups().get(3).getType());
+        assertEquals(1, vo.getGroups().get(3).getCount());
     }
 
     @Test

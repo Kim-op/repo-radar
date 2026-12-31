@@ -160,3 +160,7 @@ radar:
   # 前端隐藏导航入口；rr_user_feedback / rr_shelf_pin 里的数据一行不动，改回 true 重启即恢复。
   shelf:
     enabled: true
+    # 是否把「不感兴趣」也摆成一栏。默认 false：书架是"我留着要看的"，
+    # 不感兴趣是"别再推给我"（它仍然是合法标记、详情页照样能点，只是不进书架）。
+    # 想恢复这一栏：改成 true 重启，不用改代码。
+    show-not-interested: false
