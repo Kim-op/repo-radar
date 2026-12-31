@@ -2,12 +2,12 @@
   <div class="score-page dash">
     <!-- 页头：品牌定位（这是什么）+ 右侧主操作（对应参考图 My Bookings + Download report 的标题行）
          这里的一句话是"身份"，是首屏唯一的主标题，不是给数据配的装饰副标题；
-         所以放大到 40px 当主体，任何解释性补充都不再往下堆 -->
+         所以放大到 40px 当主体。标题下面不放任何解释句：规则、口径、证据类型都去页内看，
+         首屏只留一句身份 + 一个主操作。 -->
     <header class="page-title dash-title dash-hero">
       <div class="dash-title-text">
         <span class="hero-kicker">RepoRadar · Daily OSS Observer</span>
         <h1>Read the <em>issues</em>, not the stars</h1>
-        <p class="hero-claim">每天从当天新项目里评分筛出 10 个，每个都附真实 Issue / PR 排障证据</p>
       </div>
       <router-link class="dash-cta" to="/score">
         查看评分榜单
@@ -478,13 +478,6 @@ onMounted(async () => {
 }
 
 /* 唯一一句补充：说清"凭什么值得读"，14.5px 而非 12px 灰字，避免又变成脚注 */
-.hero-claim {
-  max-width: 620px;
-  margin: 9px 0 0;
-  font-size: 14.5px;
-  line-height: 22px;
-  color: var(--ink-2);
-}
 
 /* 主操作按钮：天蓝渐变胶囊，对应参考图的 Download report */
 .dash-cta {
@@ -1423,11 +1416,6 @@ onMounted(async () => {
     line-height: 36px;
   }
 
-  .hero-claim {
-    font-size: 13.5px;
-    line-height: 20px;
-  }
-
   /* 窄屏：速览条换行，三维度从"右对齐"改成"整行铺开"，不然会被数字组挤到边缘 */
   .stat-strip {
     gap: 10px 14px;
@@ -1443,11 +1431,6 @@ onMounted(async () => {
   .ss-track {
     flex: 1;
     width: auto;
-  }
-
-  .hero-claim {
-    font-size: 13.5px;
-    line-height: 20px;
   }
 
   .rail-card,
