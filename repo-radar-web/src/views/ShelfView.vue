@@ -64,6 +64,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getShelf, pinShelfItem, removeShelfItem } from '../api/shelf'
 import RepoAvatar from '../components/RepoAvatar.vue'
+import { confirmAction } from '../utils/confirmDialog'
 
 const router = useRouter()
 
@@ -124,7 +125,13 @@ const togglePin = async (item) => {
 }
 
 const remove = async (item) => {
-  if (!window.confirm(`把 ${item.repoFullName} 从「${typeLabel(item.feedbackType)}」里移出？`)) return
+  // 站内确认弹窗（原来是 window.confirm，浏览器皮肤跟整站材质不搭）
+  const ok = await confirmAction(`把 ${item.repoFullName} 从「${typeLabel(item.feedbackType)}」里移出？`, {
+    title: '移出书架',
+    confirmText: '移出',
+    danger: true,
+  })
+  if (!ok) return
   try {
     await removeShelfItem(item.repoId, item.feedbackType)
     await load()
