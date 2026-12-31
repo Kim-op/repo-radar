@@ -50,6 +50,15 @@
   --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   --glass-blur: saturate(130%) blur(32px);
 
+  /* 卡片底色上那层"蓝→粉极淡渐变"。全站只此一份：榜单、书架、审核后台
+     之前各写一版（书架 .1/.09、刊期卡干脆纯白），同一屏里三种浓度，看着就不像一个站 */
+  --card-wash: linear-gradient(
+    135deg,
+    rgba(45, 182, 214, 0.2) 0%,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(212, 38, 111, 0.18) 100%
+  );
+
   /* ---------- 圆角（大圆角、柔和） ---------- */
   --ios-r-xl: 26px;
   --ios-r-lg: 20px;
@@ -312,13 +321,8 @@ td {
 .card {
   position: relative;
   background: var(--glass-card);
-  /* 卡片自身带一层蓝→粉极淡渐变，避免纯白死板 */
-  background-image: linear-gradient(
-    135deg,
-    rgba(45, 182, 214, 0.2) 0%,
-    rgba(255, 255, 255, 0) 40%,
-    rgba(212, 38, 111, 0.18) 100%
-  );
+  /* 卡片自身带一层蓝→粉极淡渐变，避免纯白死板；浓度统一定义在 --card-wash 里 */
+  background-image: var(--card-wash);
   -webkit-backdrop-filter: saturate(150%) blur(34px);
   backdrop-filter: saturate(150%) blur(34px);
   border: 1px solid var(--glass-border);
@@ -800,8 +804,10 @@ td {
 
 /* 榜单行的迷你星标折线：填住仓库名与分数之间那片空白。
    做法是让它吃掉剩余宽度（flex:1），仓库名那一块改成按内容宽度、最多占 44%，
-   否则 .row-main 会把空白全吞掉、折线还是被挤到最右边，中间照样是空的 */
-.score-page .row-main {
+   否则 .row-main 会把空白全吞掉、折线还是被挤到最右边，中间照样是空的。
+   选择器挂 .score-row 而不是 .score-page：.score-page 是首页/详情/后台共用的页面壳，
+   挂它会顺手把审核后台项目行的 .row-main 也收窄，右侧按钮就跟内容一起飘了 */
+.score-row .row-main {
   flex: 0 1 auto;
   max-width: 44%;
 }
@@ -1312,6 +1318,8 @@ td {
   border-radius: var(--ios-r-lg);
   border: 1px solid var(--glass-border);
   background: var(--glass-card);
+  /* 刊期卡原来纯白，和上面的"一键出刊"、下面的项目行卡不是一层材质；统一到 --card-wash */
+  background-image: var(--card-wash);
   box-shadow: var(--glass-inner), var(--ios-shadow-card);
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1),
@@ -1323,9 +1331,11 @@ td {
   border-color: var(--line-strong);
 }
 
-/* 正在看的那一期：左侧洋红竖条 + 白底，一眼分出"选中"，不靠 hover 放大 */
+/* 正在看的那一期：左侧洋红竖条 + 更实一点的白，一眼分出"选中"。
+   这里只覆盖 background-color，不能写 background 简写——那会把 --card-wash 洗掉，
+   同屏就又多出第四种底色 */
 .issue-card.is-on {
-  background: rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.86);
   box-shadow: inset 3px 0 0 var(--magenta), var(--glass-inner),
     0 14px 30px -20px rgba(122, 92, 70, 0.4);
 }
@@ -1388,6 +1398,9 @@ td {
   display: flex;
   align-items: center;
   gap: 6px;
+  /* 每行通过的按钮数不一样（已通过的那行少一个"通过"），
+     靠 margin-left:auto 把它们按右边缘对齐，而不是跟着内容宽度飘 */
+  margin-left: auto;
 }
 
 .act {
@@ -1982,12 +1995,8 @@ td {
   border-radius: var(--ios-r-xl);
   border: 1px solid var(--glass-border);
   background: var(--glass-card);
-  background-image: linear-gradient(
-    135deg,
-    rgba(45, 182, 214, 0.1) 0%,
-    rgba(255, 255, 255, 0) 44%,
-    rgba(212, 38, 111, 0.09) 100%
-  );
+  /* 与榜单卡、审核后台同一套底色浓度：书架卡面积小，自己调一版淡的反而跟别的页不像一个站 */
+  background-image: var(--card-wash);
   box-shadow: var(--glass-inner), var(--ios-shadow-card);
   transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1),
     border-color 0.2s ease, box-shadow 0.2s ease;

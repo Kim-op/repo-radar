@@ -38,7 +38,7 @@
         <a
           v-for="row in group.rows"
           :key="row.repoId"
-          class="ios-row"
+          class="ios-row score-row"
           :href="'https://github.com/' + row.fullName"
           target="_blank"
           rel="noreferrer"
