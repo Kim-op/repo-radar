@@ -84,6 +84,14 @@ radar:
     issue-days: 30
     case-per-repo: 3
     cron: "0 0 7 * * ?"
+    # 一键出刊总开关：true = 定时任务跑整链 M1→M2→M3→M5→M4→M8 发布；
+    # false = 定时任务只跑 M1 采集（改造前的老行为，CollectJob 原样接管）。
+    # 想退回老节奏，只改这里一行，不用回滚代码。
+    chain-enabled: true
+    # 整链跑完是否自动发布当天刊期。false = 停在待审，去审核后台手动发。
+    chain-auto-publish: true
+    # 整链里 M4 是否强制重新生成。false = 已有卡片跳过（省 token），true = 全部重写
+    chain-force-article: false
   # M1 采集渠道：三档配额（当日新建 / 本周新建 / 活跃老项目）
   # 一键开关：tri-tier-enabled: false 立刻回到原来的"两条渠道各取一半"逻辑，
   # 代码里两套路径都保留，改配置即可切换，不需要回滚代码。
