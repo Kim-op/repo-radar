@@ -5,12 +5,22 @@
     </header>
 
     <!-- 一键出刊：把 M1→M8 串起来跑一遍。放最上面是因为它是"整期从无到有"的入口，
-         下面的刊期列表是"已经跑出来的东西"，顺序上先有动作后有结果 -->
+         下面的刊期列表是"已经跑出来的东西"，顺序上先有动作后有结果。
+         标题旁边只放最近一次运行的状态，不再写"采集→清洗→…"和"还没跑过"这类解释句。 -->
     <section class="card pipe-card">
       <div class="pipe-head">
         <div class="pipe-lead">
           <div class="pipe-title">一键出刊</div>
-          <div class="pipe-sub">采集 → 清洗 → 评分 → 排障 → 写卡 → 发布，一条链跑完；断了会停在断点，前面的成果不回滚</div>
+          <div v-if="pipeRun" class="pipe-meta">
+            <!-- 运行中 status 还是 null，这时候不渲染空胶囊，否则会留一个 18px 的空壳 -->
+            <span
+              v-if="pipeRun.status"
+              class="tag"
+              :class="pipeRun.status === 'SUCCESS' ? '' : pipeRun.status === 'FAILED' ? 'tag--none' : 'tag--time'"
+            >{{ PIPE_LABEL[pipeRun.status] || pipeRun.status }}</span>
+            <span class="pipe-time">{{ pipeRun.startTime }} → {{ pipeRun.endTime || '…' }}</span>
+            <span class="pipe-cost">{{ (pipeRun.costMs / 1000).toFixed(1) }}s</span>
+          </div>
         </div>
         <button class="act act--primary pipe-btn" :disabled="pipeBusy" @click="doRunPipeline">
           {{ pipeBusy ? '运行中…' : '跑今天的整链' }}
@@ -20,16 +30,6 @@
       <p v-if="pipeError" class="pipe-err">{{ pipeError }}</p>
 
       <template v-if="pipeRun">
-        <div class="pipe-meta">
-          <!-- 运行中 status 还是 null，这时候不渲染空胶囊，否则会留一个 18px 的空壳 -->
-          <span
-            v-if="pipeRun.status"
-            class="tag"
-            :class="pipeRun.status === 'SUCCESS' ? '' : pipeRun.status === 'FAILED' ? 'tag--none' : 'tag--time'"
-          >{{ PIPE_LABEL[pipeRun.status] || pipeRun.status }}</span>
-          <span class="pipe-time">{{ pipeRun.startTime }} → {{ pipeRun.endTime || '…' }}</span>
-          <span class="pipe-cost">{{ (pipeRun.costMs / 1000).toFixed(1) }}s</span>
-        </div>
         <p v-if="pipeRun.message" class="pipe-hint">{{ pipeRun.message }}</p>
 
         <ol class="pipe-steps">
@@ -42,45 +42,49 @@
         </ol>
       </template>
 
-      <p v-else class="pipe-hint">还没跑过整链。点右边按钮跑一次，或者等每天 7:00 的定时任务。</p>
+      <!-- 没跑过的时候用六个阶段当这张卡的内容：比留一句"还没跑过整链"既饱满又不多话 -->
+      <div v-else class="pipe-map">
+        <span v-for="s in PIPE_STAGES" :key="s.code" class="pipe-chip">
+          <span class="pipe-chip-code">{{ s.code }}</span>
+          <span class="pipe-chip-name">{{ s.name }}</span>
+        </span>
+      </div>
     </section>
 
-    <!-- 刊期列表：一行一期，右边直接给发布/下架按钮 -->
+    <!-- 刊期：横排卡片，一行一期太细，日期被挤在 52px 的小格里。
+         现在一期一张卡，日期放大成主信息，通过/待审/驳回自己排一行 -->
     <div class="group-label">
       <span class="group-name">刊期</span>
       <span class="group-count">{{ issues.length }} 期</span>
     </div>
 
-    <section v-if="issues.length" class="card list-card">
+    <section v-if="issues.length" class="issue-grid">
       <div
         v-for="it in issues"
         :key="it.id"
-        class="ios-row admin-row"
-        :class="{ 'admin-row--on': it.id === selectedId }"
+        class="issue-card"
+        :class="{ 'is-on': it.id === selectedId }"
         @click="select(it.id)"
       >
-        <div class="admin-date">
-          <span class="admin-date-main">{{ it.issueDate.slice(5) }}</span>
-          <span class="admin-date-year">{{ it.issueDate.slice(0, 4) }}</span>
+        <div class="issue-top">
+          <span class="issue-date">{{ it.issueDate.slice(5) }}</span>
+          <span class="issue-year">{{ it.issueDate.slice(0, 4) }}</span>
+          <span class="tag" :class="it.publishStatus === 'PUBLISHED' ? 'tag--cases' : 'tag--none'">
+            {{ it.publishStatus === 'PUBLISHED' ? '已发布' : '草稿' }}
+          </span>
         </div>
 
-        <div class="row-main">
-          <div class="row-title">
-            <span class="repo">{{ it.title }}</span>
-          </div>
-          <div class="row-tags">
-            <span class="tag" :class="it.publishStatus === 'PUBLISHED' ? 'tag--cases' : 'tag--none'">
-              {{ it.publishStatus === 'PUBLISHED' ? '已发布' : '草稿' }}
-            </span>
-            <span class="tag">{{ it.itemCount }} 个项目</span>
-            <span class="tag">通过 {{ it.approvedCount }}</span>
-            <span v-if="it.pendingCount" class="tag tag--time">待审 {{ it.pendingCount }}</span>
-            <span v-if="it.rejectedCount" class="tag tag--none">驳回 {{ it.rejectedCount }}</span>
-          </div>
+        <div class="issue-title">{{ it.title }}</div>
+
+        <div class="row-tags">
+          <span class="tag">{{ it.itemCount }} 个项目</span>
+          <span class="tag">通过 {{ it.approvedCount }}</span>
+          <span v-if="it.pendingCount" class="tag tag--time">待审 {{ it.pendingCount }}</span>
+          <span v-if="it.rejectedCount" class="tag tag--none">驳回 {{ it.rejectedCount }}</span>
         </div>
 
-        <!-- 按钮在行内，必须 @click.stop，否则点发布会顺带选中这一行 -->
-        <div class="admin-acts" @click.stop>
+        <!-- 按钮在卡内，必须 @click.stop，否则点发布会顺带选中这一期 -->
+        <div class="issue-acts" @click.stop>
           <button v-if="it.publishStatus !== 'PUBLISHED'" class="act act--primary" :disabled="busy" @click="doPublish(it.id)">
             发布
           </button>
@@ -111,7 +115,7 @@
           <div class="row-main">
             <div class="row-title">
               <!-- 头像和读者端保持一致：审核时一排看下去，靠头像就能认出是哪个项目 -->
-              <RepoAvatar :full-name="it.repoFullName" :size="24" />
+              <RepoAvatar :full-name="it.repoFullName" :size="30" />
               <!-- 预览走 M6 的详情页：审核时想读全文，不用切回读者首页 -->
               <router-link
                 class="repo repo-link"
@@ -212,6 +216,16 @@ const PIPE_LABEL = {
   FAILED: '中途失败',
   BUSY: '上一次还在跑',
 }
+
+// 整链的六个阶段：没跑过的时候拿它当"卡里的内容"，跑过了就用后端回来的 steps
+const PIPE_STAGES = [
+  { code: 'M1', name: '采集' },
+  { code: 'M2', name: '清洗去重' },
+  { code: 'M3', name: '评分筛选' },
+  { code: 'M5', name: '排障证据' },
+  { code: 'M4', name: '写项目卡' },
+  { code: 'M6', name: '发布推文' },
+]
 
 const STATUS_LABEL = { APPROVED: '已通过', PENDING: '待审', REJECTED: '已驳回', MISSING: '缺卡' }
 const statusLabel = (s) => STATUS_LABEL[s] || s

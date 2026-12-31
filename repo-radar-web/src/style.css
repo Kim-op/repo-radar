@@ -265,6 +265,12 @@ td {
   max-width: 1120px;
 }
 
+/* 书架 / 审核后台：与首页同一档宽度。两个页面都是"台账 + 卡片"，
+   780 的窄条会把 34px 标题、一排行卡挤成细长条，看上去小气 */
+.ios-main.is-dash {
+  max-width: 1120px;
+}
+
 .page-title {
   padding: 4px 4px 16px;
 }
@@ -669,11 +675,11 @@ td {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin: 20px 18px 8px;
+  margin: 22px 18px 10px;
 }
 
 .group-name {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ink-2);
@@ -681,7 +687,7 @@ td {
 }
 
 .group-count {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink-3);
 }
 
@@ -1204,40 +1210,92 @@ td {
    这里只补三类东西：后台的日期块与操作按钮、驳回输入条、详情页的反馈按钮条。
    ============================================================ */
 
-/* ---------- M8：刊期行 ---------- */
-.admin-row {
-  align-items: center;
-  cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1),
-    background 0.16s ease, box-shadow 0.2s ease, box-shadow 0.2s ease;
+/* ---------- M8：刊期卡 ----------
+   原来一期占一行、日期挤在 52px 的小格里，整块看上去像一张窄台账。
+   现在一期一张卡横排：日期是主信息，状态与计数自己占一行，按钮贴在卡底。 */
+.issue-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
 
-/* 选中态不用 hover 的放大，改用左侧洋红竖条 + 白底：一眼看出"正在看哪一期" */
-.admin-row--on {
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: inset 3px 0 0 var(--magenta);
-}
-
-.admin-date {
-  flex-shrink: 0;
-  width: 52px;
+.issue-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1px;
+  gap: 10px;
+  padding: 18px 20px 14px;
+  border-radius: var(--ios-r-lg);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-card);
+  box-shadow: var(--glass-inner), var(--ios-shadow-card);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1),
+    border-color 0.16s ease, box-shadow 0.2s ease;
+}
+
+.issue-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+}
+
+/* 正在看的那一期：左侧洋红竖条 + 白底，一眼分出"选中"，不靠 hover 放大 */
+.issue-card.is-on {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 3px 0 0 var(--magenta), var(--glass-inner),
+    0 14px 30px -20px rgba(122, 92, 70, 0.4);
+}
+
+.issue-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.issue-date {
+  font-size: 26px;
+  line-height: 31px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
-.admin-date-main {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-  letter-spacing: -0.01em;
+.issue-year {
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
-.admin-date-year {
-  font-size: 10.5px;
+/* 期名只留一行极淡的说明，日期已经是大字，不重复强调 */
+.issue-title {
+  font-size: 12.5px;
+  line-height: 17px;
   color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.issue-acts {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(130, 102, 84, 0.12);
+}
+
+@media (max-width: 1000px) {
+  .issue-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .issue-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---------- M8：操作按钮 ---------- */
@@ -1289,9 +1347,36 @@ td {
   background: var(--fill-2);
 }
 
-/* ---------- M8：明细行与驳回输入 ---------- */
+/* ---------- M8：明细行与驳回输入 ----------
+   一行要同时看下仓库名、卡片标题、审核状态和三个按钮，62px 的行高会把这些挤成一条；
+   这里把行抬到 84px 上下，序号块也跟着放大。 */
 .admin-item {
-  align-items: flex-start;
+  /* 右侧按钮原来贴顶，遇到三行内容会跟左边的标题错位，改成整行垂直居中 */
+  align-items: center;
+  gap: 14px;
+  padding: 15px 16px;
+  min-height: 84px;
+}
+
+.admin-item .rank {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
+.admin-item .repo {
+  font-size: 17.5px;
+  line-height: 24px;
+}
+
+.admin-item .row-sub {
+  margin-top: 3px;
+  font-size: 13.5px;
+  line-height: 19px;
+}
+
+.admin-item .row-tags {
+  margin-top: 9px;
 }
 
 .admin-item:hover {
@@ -1345,13 +1430,19 @@ td {
 
 /* ---------- M8：反馈概览 ---------- */
 .admin-fb {
-  padding: 16px 18px;
+  padding: 18px 20px;
+}
+
+/* 反馈是"今天被点了多少下"，数字要能一眼扫过去，所以胶囊比默认 pill 大一号 */
+.admin-fb .pill {
+  padding: 8px 14px;
+  font-size: 13.5px;
 }
 
 .fb-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 9px;
 }
 
 .fb-list {
@@ -1526,72 +1617,99 @@ td {
 
 /* ===== 一键出刊（M1→M8 整链入口，放审核后台顶部） ===== */
 .pipe-card {
-  padding: 16px 18px 6px;
+  padding: 22px 26px 10px;
   margin: 10px 0 4px;
 }
 
 .pipe-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
 
-.pipe-title {
-  font-size: 17px;
-  line-height: 22px;
-  font-weight: 600;
-  color: var(--ink);
-  letter-spacing: -0.2px;
+.pipe-lead {
+  min-width: 0;
 }
 
-.pipe-sub {
-  margin-top: 4px;
-  font-size: 12.5px;
-  line-height: 18px;
-  color: var(--ink-3);
+/* 标题和刊期卡、项目行放同一档视觉重量上，不再是一行 17px 的小标题配两行解释 */
+.pipe-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 620;
+  color: var(--ink);
+  letter-spacing: -0.3px;
 }
 
 /* 按钮不跟着标题换行：窄屏时它会自己下移到右边，而不是把标题挤成两行 */
 .pipe-btn {
   flex: none;
-  padding: 8px 16px;
-  font-size: 13px;
+  padding: 11px 22px;
+  font-size: 14px;
 }
 
+/* 运行状态跟在标题右侧同一行（原来单独占一条带分隔线的横条，空的时候什么都没有） */
 .pipe-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  margin-top: 6px;
 }
 
 .pipe-time {
-  font-size: 12px;
+  font-size: 12.5px;
   color: rgba(58, 47, 42, 0.5);
   font-variant-numeric: tabular-nums;
 }
 
 .pipe-cost {
-  font-size: 12px;
-  color: rgba(58, 47, 42, 0.5);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cyan-deep);
   font-variant-numeric: tabular-nums;
 }
 
 .pipe-hint {
-  margin: 8px 0 10px;
-  font-size: 12.5px;
-  line-height: 18px;
+  margin: 10px 0 8px;
+  font-size: 13px;
+  line-height: 19px;
   color: var(--ink-3);
+}
+
+/* 空状态下的六个阶段：一行药丸，把整链的结构摊开，比一句"还没跑过整链"有分量 */
+.pipe-map {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.pipe-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: var(--ios-r-pill);
+  background: var(--fill);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.pipe-chip-code {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--cyan-deep);
+  font-variant-numeric: tabular-nums;
 }
 
 .pipe-err {
   margin: 10px 0 0;
-  font-size: 12.5px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 19px;
   color: var(--magenta-deep);
 }
 
@@ -1682,24 +1800,18 @@ td {
   padding-top: 8px;
 }
 
+/* 页头沿用 .page-title 的 34px + 玫红竖条，这里只补"标题与总数同一基线"的排布 */
 .shelf-head {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  margin-bottom: 18px;
-}
-
-.shelf-title {
-  margin: 0;
-  font-size: 30px;
-  font-weight: 640;
-  letter-spacing: -0.02em;
-  color: var(--ink);
+  padding: 4px 4px 18px;
 }
 
 .shelf-total {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 开关关掉时的说明条：用温和的填充色，不写成报错红 */
@@ -1720,23 +1832,23 @@ td {
   font-size: 12.5px;
 }
 
-/* ---------- 分栏筛选 ---------- */
+/* ---------- 分栏筛选：容器放宽后按钮也跟着长大，不再是一排小药丸 ---------- */
 .shelf-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
 .shelf-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
+  gap: 7px;
+  padding: 9px 18px;
   border-radius: var(--ios-r-pill);
   border: 1px solid var(--line);
   background: var(--glass-control);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   cursor: pointer;
   transition: color 0.18s, border-color 0.18s, background 0.18s;
@@ -1752,10 +1864,11 @@ td {
   color: #fff;
   border-color: transparent;
   background: var(--cyan);
+  box-shadow: 0 8px 18px -12px rgba(26, 144, 178, 0.9);
 }
 
 .shelf-tab-num {
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   opacity: 0.66;
 }
@@ -1764,32 +1877,48 @@ td {
   opacity: 0.85;
 }
 
-/* ---------- 列表 ---------- */
+/* ---------- 两列卡片 ----------
+   一行一本的列表在 1120 宽度下会被拉成细长条，读起来像待办清单；
+   两列卡片能让"头像 + 仓库名 + 整段简介 + 操作"在一张卡里各就各位。 */
 .shelf-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
 }
 
 .shelf-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 14px;
-  align-items: start;
-  padding: 16px 18px;
-  border-radius: var(--ios-r-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px 16px;
+  border-radius: var(--ios-r-xl);
   border: 1px solid var(--glass-border);
   background: var(--glass-card);
-  box-shadow: var(--glass-inner);
-  transition: border-color 0.2s, transform 0.2s;
+  background-image: linear-gradient(
+    135deg,
+    rgba(45, 182, 214, 0.1) 0%,
+    rgba(255, 255, 255, 0) 44%,
+    rgba(212, 38, 111, 0.09) 100%
+  );
+  box-shadow: var(--glass-inner), var(--ios-shadow-card);
+  transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1),
+    border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .shelf-row:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: var(--line-strong);
+  box-shadow: var(--glass-inner), 0 18px 36px -20px rgba(122, 92, 70, 0.45);
+}
+
+/* 置顶卡给一道亮黄内竖条（球鞋后跟刺绣色），扫一眼就知道哪几本被钉住了 */
+.shelf-row.is-pinned {
+  box-shadow: inset 3px 0 0 rgba(243, 184, 31, 0.9), var(--glass-inner),
+    0 18px 36px -22px rgba(122, 92, 70, 0.4);
 }
 
 .shelf-main {
@@ -1799,13 +1928,27 @@ td {
 
 .shelf-row-top {
   display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.shelf-id {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.shelf-name-line {
+  display: flex;
   align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 8px;
 }
 
 .shelf-name {
-  font-size: 16px;
+  font-size: 18px;
+  line-height: 24px;
   font-weight: 620;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -1814,26 +1957,26 @@ td {
 
 /* 置顶标记用亮黄（球鞋后跟刺绣色），在奶白底上最跳 */
 .shelf-pin-tag {
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: var(--ios-r-pill);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--yellow-deep);
   background: var(--yellow-tint);
 }
 
 .shelf-type {
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: var(--ios-r-pill);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--ink-2);
   background: var(--fill);
 }
 
 /* 简介整段显示、不截断：用户明确要求"介绍能显示完全" */
 .shelf-desc {
-  margin: 7px 0 0;
-  font-size: 13.5px;
-  line-height: 1.66;
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.68;
   color: var(--ink-2);
 }
 
@@ -1841,62 +1984,85 @@ td {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 9px;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 .shelf-no-card {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 12px;
   color: var(--oat-deep);
 }
 
-/* ---------- 行尾动作 ---------- */
+/* ---------- 卡底动作：贴卡片右下角，和简介之间有一条细线分隔 ---------- */
 .shelf-acts {
   display: flex;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(130, 102, 84, 0.12);
 }
 
 .shelf-act {
-  padding: 6px 12px;
+  padding: 7px 15px;
   border-radius: var(--ios-r-pill);
   border: 1px solid var(--line);
   background: var(--glass-control);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-2);
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.18s, border-color 0.18s;
+  transition: color 0.18s, border-color 0.18s, background 0.18s;
 }
 
 .shelf-act:hover {
   color: var(--cyan-deep);
   border-color: var(--cyan);
+  background: var(--cyan-tint);
 }
 
 .shelf-act--danger:hover {
   color: var(--magenta-deep);
   border-color: var(--magenta);
+  background: var(--magenta-tint);
 }
 
 .shelf-empty {
-  padding: 40px 20px;
+  padding: 44px 20px;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.7;
   color: var(--ink-3);
 }
 
+@media (max-width: 900px) {
+  .shelf-list {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 700px) {
-  .shelf-title {
-    font-size: 24px;
+  .shelf-head {
+    padding-bottom: 14px;
   }
 
   .shelf-row {
-    grid-template-columns: 1fr;
+    padding: 16px 16px 14px;
+  }
+
+  .shelf-name {
+    font-size: 16.5px;
+    line-height: 22px;
   }
 
   .shelf-acts {
-    justify-content: flex-end;
+    justify-content: stretch;
+  }
+
+  .shelf-act {
+    flex: 1;
   }
 }

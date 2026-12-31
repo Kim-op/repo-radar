@@ -18,8 +18,17 @@
       </div>
     </header>
 
-    <!-- 榜单列多、首页是卡片墙，都放宽主容器；详情页/后台保持 780 -->
-    <main class="ios-main" :class="{ 'is-wide': route.path === '/score', 'is-hero': route.path === '/' }">
+    <!-- 榜单列多、首页是卡片墙，都放宽主容器；详情页保持 780；
+         书架（两列大卡）和审核后台（行式台账）跟首页同一档宽度，
+         不然 780 的窄条配 34px 标题会显得小气 -->
+    <main
+      class="ios-main"
+      :class="{
+        'is-wide': route.path === '/score',
+        'is-hero': route.path === '/',
+        'is-dash': route.path === '/shelf' || route.path === '/admin',
+      }"
+    >
       <router-view />
     </main>
 

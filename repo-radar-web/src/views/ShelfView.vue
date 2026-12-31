@@ -1,10 +1,11 @@
 <template>
   <div class="shelf">
-    <!-- 书架是"我自己的东西"，所以不写介绍文案，直接给总量和分栏 -->
-    <div class="shelf-head">
-      <h1 class="shelf-title">我的书架</h1>
+    <!-- 书架是"我自己的东西"，所以不写介绍文案，直接给总量和分栏。
+         页头跟审核后台/榜单同一套 .page-title（34px + 玫红竖条），四个页面看起来才是一家人 -->
+    <header class="page-title shelf-head">
+      <h1>我的书架</h1>
       <span class="shelf-total" v-if="enabled">{{ total }} 个项目</span>
-    </div>
+    </header>
 
     <!-- 功能关闭：不报错，只说清楚怎么打开 -->
     <div v-if="!enabled && loaded" class="shelf-off">
@@ -30,23 +31,36 @@
         {{ activeType === 'ALL' ? '书架还是空的：在详情页点「收藏」或「稍后读」，就会出现在这里。' : '这一栏还没有项目。' }}
       </div>
 
+      <!-- 两列大卡：书架不是"清单"，是"我收着的东西"，卡片能放下头像 + 名字 + 整段简介，
+           一屏看四五本就够了；780 窄条一行一本会更像待办列表 -->
       <ul v-else class="shelf-list">
-        <li v-for="item in visible" :key="item.feedbackType + '-' + item.repoId" class="shelf-row">
+        <li
+          v-for="item in visible"
+          :key="item.feedbackType + '-' + item.repoId"
+          class="shelf-row"
+          :class="{ 'is-pinned': item.pinned }"
+        >
           <!-- 主体区点击进详情；按钮单独 stop，避免点置顶时跳走 -->
           <div class="shelf-main" @click="open(item)">
             <div class="shelf-row-top">
-              <RepoAvatar :full-name="item.repoFullName" :size="24" />
-              <span class="shelf-name">{{ item.repoFullName }}</span>
-              <span v-if="item.pinned" class="shelf-pin-tag">置顶</span>
-              <span class="shelf-type">{{ typeLabel(item.feedbackType) }}</span>
+              <RepoAvatar :full-name="item.repoFullName" :size="40" />
+              <div class="shelf-id">
+                <div class="shelf-name-line">
+                  <span class="shelf-name">{{ item.repoFullName }}</span>
+                  <span v-if="item.pinned" class="shelf-pin-tag">置顶</span>
+                  <span class="shelf-type">{{ typeLabel(item.feedbackType) }}</span>
+                </div>
+                <div class="shelf-meta">
+                  <span v-if="item.language">{{ item.language }}</span>
+                  <span>{{ formatStar(item.starCount) }} ★</span>
+                  <span>{{ item.feedbackDate }} 标记</span>
+                </div>
+              </div>
             </div>
+
             <p class="shelf-desc">{{ item.description || '（仓库没有写简介）' }}</p>
-            <div class="shelf-meta">
-              <span v-if="item.language">{{ item.language }}</span>
-              <span>{{ formatStar(item.starCount) }} ★</span>
-              <span>{{ item.feedbackDate }} 标记</span>
-              <span v-if="!item.articleTitle" class="shelf-no-card">还没有项目卡</span>
-            </div>
+
+            <span v-if="!item.articleTitle" class="shelf-no-card">还没有项目卡</span>
           </div>
 
           <div class="shelf-acts">
