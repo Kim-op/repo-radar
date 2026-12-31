@@ -18,6 +18,7 @@ import com.reporadar.modules.score.vo.DailyTrendVO;
 import com.reporadar.modules.score.vo.ScoreItemVO;
 import com.reporadar.modules.score.vo.ScoreResultVO;
 import com.reporadar.modules.score.vo.SelectStatVO;
+import com.reporadar.modules.score.vo.StarTrendPointVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -304,7 +305,36 @@ public class ScoreServiceImpl implements ScoreService {
         for (int i = 0; i < list.size(); i++) {
             list.get(i).setRank(i + 1);
         }
+        fillStarTrend(list, target);
         return list;
+    }
+
+    /** 榜单行的迷你折线只看最近这么多天，和详情页大图的口径一致 */
+    private static final int STAR_TREND_DAYS = 30;
+
+    /**
+     * 给榜单每行挂上最近 30 天的星标序列。
+     * <p>
+     * 一次 IN 查询取整屏数据，而不是每行查一次：10 行 10 次往返，本地无感，库在远端就是肉眼可见的慢。
+     * 查回来的行已经按 (repo_id, snapshot_date) 升序排好，直接顺序分组即可，不需要再排序。
+     * 没有任何快照的仓库给空列表而不是 null：前端 v-if 判长度，null 会让模板里多一层可选链。
+     */
+    private void fillStarTrend(List<ScoreItemVO> list, LocalDate target) {
+        if (list.isEmpty()) {
+            return;
+        }
+        List<Long> repoIds = list.stream().map(ScoreItemVO::getRepoId).toList();
+        List<RrRepoDailySnapshot> rows =
+                snapshotMapper.selectStarSeries(repoIds, target.minusDays(STAR_TREND_DAYS), target);
+
+        Map<Long, List<StarTrendPointVO>> byRepo = new HashMap<>();
+        for (RrRepoDailySnapshot row : rows) {
+            byRepo.computeIfAbsent(row.getRepoId(), k -> new ArrayList<>())
+                    .add(new StarTrendPointVO(row.getSnapshotDate(), row.getStarCount(), row.getStarIncrement1d()));
+        }
+        for (ScoreItemVO item : list) {
+            item.setStarTrend(byRepo.getOrDefault(item.getRepoId(), List.of()));
+        }
     }
 
     @Override

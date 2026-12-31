@@ -33,4 +33,33 @@ public interface RrRepoDailySnapshotMapper extends BaseMapper<RrRepoDailySnapsho
      */
     @Select("SELECT * FROM rr_repo_daily_snapshot WHERE snapshot_date = #{date}")
     List<RrRepoDailySnapshot> selectByDate(@Param("date") LocalDate date);
+
+    /**
+     * 一批仓库在 [from, to] 区间内的快照（评分榜单行里的迷你星标折线用）。
+     * <p>
+     * 为什么是"一次 IN 查询 + 时间窗"，而不是每行调一次 selectByRepoAndDate 再取最近 30 条：
+     * 榜单 10 行就是 10 次往返，而且"每条各取最近 N 条"在纯 SQL 里要开窗口函数（ROW_NUMBER），
+     * 这里窗口本身就够用——榜单只关心"最近一个月涨得怎样"，把 30 天内的行全取回来即可，
+     * 90 个仓库 × 30 天也就两千多行，一次捞回内存再按 repo_id 分组比什么写法都简单。
+     * <p>
+     * 为什么同时限 to：用户在看历史某天的榜单时，那天的折线不该画到"未来"的快照，
+     * 否则同一行的"当前星数"和线尾对不上。
+     * <p>
+     * 只查四列：raw_payload 是整包 JSON，画线用不到，带上它纯属浪费带宽。
+     * ORDER BY 里 repo_id 在前，Java 侧顺序遍历就能得到"每个仓库内部按日期升序"的列表，不用二次排序。
+     */
+    @Select("""
+            <script>
+            SELECT repo_id, snapshot_date, star_count, star_increment_1d
+            FROM rr_repo_daily_snapshot
+            WHERE snapshot_date &gt;= #{from}
+              AND snapshot_date &lt;= #{to}
+              AND repo_id IN
+              <foreach collection="repoIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+            ORDER BY repo_id ASC, snapshot_date ASC
+            </script>
+            """)
+    List<RrRepoDailySnapshot> selectStarSeries(@Param("repoIds") List<Long> repoIds,
+                                               @Param("from") LocalDate from,
+                                               @Param("to") LocalDate to);
 }
