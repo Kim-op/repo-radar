@@ -16,10 +16,12 @@ public class RadarProperties {
     private GitHub github = new GitHub();
     private Llm llm = new Llm();
     private Pipeline pipeline = new Pipeline();
+    private Collect collect = new Collect();
     private Clean clean = new Clean();
     private Score score = new Score();
     private IssueCase issueCase = new IssueCase();
     private Article article = new Article();
+    private Shelf shelf = new Shelf();
 
     /** GitHub 只读接口配置（红线：不允许任何写操作） */
     @Data
@@ -55,12 +57,58 @@ public class RadarProperties {
         /** 每日流水线触发时间，默认早上 7 点 */
         private String cron = "0 0 7 * * ?";
 
+        /**
+         * 一键出刊总开关。
+         * true = 定时任务跑整条链（M1→M2→M3→M5→M4→M8 发布），也就是"不用人守着"；
+         * false = 定时任务只跑 M1 采集，后面五步照旧手动，也就是改造前的老行为。
+         * <p>
+         * 两个定时任务用 {@code @ConditionalOnProperty} 互斥注册，所以任何时刻只有一个 cron 在跑，
+         * 不会出现"整链和单采集同时开跑、抢同一批候选"的重复采集。
+         */
+        private boolean chainEnabled = true;
+
+        /** 整链跑完是否自动发布当天刊期。false = 停在待审，交给审核后台人工发 */
+        private boolean chainAutoPublish = true;
+
+        /** 整链里 M4 是否强制重新生成。false = 已有卡片跳过（省 token）；true = 全部重写 */
+        private boolean chainForceArticle = false;
+
         /** 候选渠道 A：近 N 天新建的仓库 */
         private int collectNewDays = 30;
         /** 候选渠道 B：近 N 天有推送的仓库 */
         private int collectActiveDays = 7;
         /** 候选渠道 B 的最低 Star 门槛，避免抓到没人用的仓库 */
         private int minStarActive = 500;
+    }
+
+    /**
+     * 采集渠道参数（M1 的"三档配额"补丁）。
+     * <p>
+     * 为什么单独抽一个配置类而不是塞进 Pipeline：
+     * Pipeline 里的 candidateSize / cron 是"每天跑多少、几点跑"，属于流水线节奏；
+     * 这里全是"候选池怎么捞"，属于采集策略。两件事分开，调策略时不会误碰节奏。
+     * <p>
+     * 开关 {@code enabled}：关闭时完全走原来的"两条渠道 + 各取一半"逻辑，代码不动、行为不变。
+     * 也就是说这套改造**只靠改配置就能开和关**，不需要改代码、不需要回滚提交。
+     */
+    @Data
+    public static class Collect {
+        /** 三档配额总开关：false = 回到原来的两渠道采集（老逻辑完整保留） */
+        private boolean triTierEnabled = true;
+
+        /** 第一档"当日/最新新建"：近 N 天创建的仓库，默认 2 天（含当天，避免时区导致当天为空） */
+        private int newDays = 2;
+        /** 第二档"本周新建"：近 N 天创建，默认 7 天 */
+        private int weekDays = 7;
+        /** 第三档"活跃老项目"：近 N 天有推送，默认 30 天 */
+        private int activeDays = 30;
+
+        /** 第一档配额（条） */
+        private int quotaNew = 20;
+        /** 第二档配额（条） */
+        private int quotaWeek = 15;
+        /** 第三档配额（条） */
+        private int quotaActive = 15;
     }
 
     /** 清洗去重参数（M2）。阈值全部可配，是为了调参时不用改代码、不用重新编译 */
@@ -185,6 +233,21 @@ public class RadarProperties {
 
         /** 生成后是否直接置为 APPROVED（默认 false：必须 Critic 通过才 APPROVED，且 M4 永不 PUBLISHED） */
         private boolean autoApprove = false;
+    }
+
+    /**
+     * 我的书架（读者侧视图，挂在 M7 的标记数据上）。
+     * <p>
+     * 只有一个开关，是为了"能退回去"：关掉之后接口返回 enabled=false、前端隐藏入口入口，
+     * 库里的反馈数据一行不动——用户过几天又想看，改回 true 即可，不用重新标。
+     */
+    @Data
+    public static class Shelf {
+        /** 书架总开关：false = 入口隐藏、接口只回 enabled=false，不查库 */
+        private boolean enabled = true;
+
+        /** 是否把「不感兴趣」也摆成一栏：默认 false（那是"别再推给我"，不是"我留着要看的"） */
+        private boolean showNotInterested = false;
     }
 
 }

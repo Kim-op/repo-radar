@@ -11,10 +11,13 @@ import com.reporadar.modules.score.entity.RrRepoScore;
 import com.reporadar.modules.score.enums.ScoreDimension;
 import com.reporadar.modules.score.rule.ScoreRule;
 import com.reporadar.modules.score.mapper.RrRepoScoreMapper;
+import com.reporadar.modules.score.mapper.RrRepoSelectStatMapper;
 import com.reporadar.modules.score.rule.*;
 import com.reporadar.modules.score.service.ScoreService;
+import com.reporadar.modules.score.vo.DailyTrendVO;
 import com.reporadar.modules.score.vo.ScoreItemVO;
 import com.reporadar.modules.score.vo.ScoreResultVO;
+import com.reporadar.modules.score.vo.SelectStatVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -47,6 +50,8 @@ public class ScoreServiceImpl implements ScoreService {
     private final RrRepoMapper repoMapper;
     private final RrRepoDailySnapshotMapper snapshotMapper;
     private final RrRepoScoreMapper scoreMapper;
+    /** V3 统计表（物化结果）：只在评分收尾时整表重算，别处不写它 */
+    private final RrRepoSelectStatMapper selectStatMapper;
     private final RadarProperties props;
     private final ObjectMapper objectMapper;
 
@@ -60,12 +65,14 @@ public class ScoreServiceImpl implements ScoreService {
     public ScoreServiceImpl(RrRepoMapper repoMapper,
                             RrRepoDailySnapshotMapper snapshotMapper,
                             RrRepoScoreMapper scoreMapper,
+                            RrRepoSelectStatMapper selectStatMapper,
                             RadarProperties props,
                             ObjectMapper objectMapper,
                             List<ScoreRule> rules) {
         this.repoMapper = repoMapper;
         this.snapshotMapper = snapshotMapper;
         this.scoreMapper = scoreMapper;
+        this.selectStatMapper = selectStatMapper;
         this.props = props;
         this.objectMapper = objectMapper;
         // Spring 注入 List 的顺序不保证，按 order() 排一次，后面日志和 JSON 明细的顺序就固定了
@@ -167,9 +174,16 @@ public class ScoreServiceImpl implements ScoreService {
             save(scored.get(i), today, version, selected, baseline);
         }
 
+        // ===== 第四阶段：刷新历史入选统计（V3 统计表） =====
+        // 放在同一次事务里：评分落了、统计没刷，前端"历史常客"就会比榜单晚一天。
+        // 整表重算而不是只 +1 当天的：今天重跑会把某些仓库挤出前 10，它们的次数必须跟着减，
+        // 只有"以 rr_repo_score 为真值整表重灌"才能保证重跑任意多次结果都一样（幂等）。
+        int statRows = rebuildSelectStat();
+
         log.info("{} 评分完成：候选 {} 条，入选 {} 条，规则 {}，基准 maxInc7={}，耗时 {}ms",
                 today, repos.size(), selectedCount, version, (long) maxInc7,
                 System.currentTimeMillis() - start);
+        log.info("历史入选统计已刷新：{} 个仓库有入选记录", statRows);
 
         result.setCandidateCount(repos.size());
         result.setSelectedCount(selectedCount);
@@ -291,6 +305,33 @@ public class ScoreServiceImpl implements ScoreService {
             list.get(i).setRank(i + 1);
         }
         return list;
+    }
+
+    @Override
+    public List<SelectStatVO> selectStat(Integer limit) {
+        // 默认给 20 条：榜单一天 10 个，20 条大概能看到"最近两三天的常客"，够用又不至于拉全表
+        int size = limit == null || limit <= 0 ? 20 : Math.min(limit, 200);
+        return selectStatMapper.selectTop(size);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int rebuildSelectStat() {
+        // 先全清再重灌：某仓库再没入选过，它的行就不该存在；只更新不删会留下越攒越多的幽灵行
+        selectStatMapper.deleteAll();
+        return selectStatMapper.rebuildFromScore();
+    }
+
+    @Override
+    public List<DailyTrendVO> dailyTrend(Integer days) {
+        int size = days == null || days <= 0 ? 14 : Math.min(days, 90);
+        // SQL 已按日期升序返回全量聚合；这里只截最后 size 天。
+        // 评分日目前只有几个，全量查也没压力，等真有几个月数据再把 LIMIT 下推到 SQL
+        List<DailyTrendVO> all = scoreMapper.selectDailyTrend(props.getScore().getRuleVersion());
+        if (all.size() <= size) {
+            return all;
+        }
+        return new ArrayList<>(all.subList(all.size() - size, all.size()));
     }
 
     /** 统一保留两位小数，和数据库 DECIMAL(6,2) 对齐，避免 39.999999 这种值写进去后对不上 */

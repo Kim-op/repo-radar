@@ -20,3 +20,10 @@ dist/
 .env
 .env.*
 application-local.yml
+
+# 一次性生成结果留档
+gen*.json
+
+# 整链跑批的一次性落盘（日志类，不入库）
+pipeline_run_*.json
+pipeline_run_error.txt

@@ -11,6 +11,7 @@ import com.reporadar.modules.feed.service.FeedService;
 import com.reporadar.modules.feed.vo.DailyFeedVO;
 import com.reporadar.modules.feed.vo.FeedItemVO;
 import com.reporadar.modules.feed.vo.RepoFeedDetailVO;
+import com.reporadar.modules.feed.vo.StarPointVO;
 import com.reporadar.modules.issuecase.service.IssueCaseService;
 import com.reporadar.modules.score.entity.RrRepoScore;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,6 +135,7 @@ public class FeedServiceImpl implements FeedService {
         vo.setForkCount(repo.getForkCount());
         vo.setOpenIssueCount(repo.getOpenIssueCount());
         vo.setPushedAt(repo.getPushedAt());
+        fillStarTrend(vo, repoId);
 
         if (target == null) {
             // 这个仓库一次都没上过刊期：详情能看仓库本身，但卡片和案例都是空的
@@ -158,6 +161,31 @@ public class FeedServiceImpl implements FeedService {
         log.info("项目详情 {} @{}：卡片={}，案例={}", repo.getFullName(), target,
                 vo.getArticle() != null, vo.getCases().size());
         return vo;
+    }
+
+    /**
+     * 填星标趋势：把快照表里"最近 30 条"按日期升序排好塞进 VO。
+     * <p>
+     * 三处细节：
+     * 1) Mapper 是 DESC 取的（要最近的，不是最早的），所以这里反转一次；
+     * 2) 一个仓库一次都没被采集过时给空列表，而不是 null —— 前端据此判断"画不了线"；
+     * 3) 7 日增量取最新那条的 star_increment_7d，它由 M1 采集时跟 7 天前的快照比出来，
+     *    前端拿它做副标题（"近 7 日 +4,914"），不用自己再算一遍。
+     */
+    private void fillStarTrend(RepoFeedDetailVO vo, Long repoId) {
+        List<FeedMapper.StarPointRow> rows = feedMapper.selectStarSnapshots(repoId);
+        List<StarPointVO> trend = new ArrayList<>(rows.size());
+        // 反转：rows 是日期倒序，图表要时间从左到右
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            FeedMapper.StarPointRow row = rows.get(i);
+            StarPointVO point = new StarPointVO();
+            point.setDate(row.getSnapshotDate());
+            point.setStarCount(row.getStarCount());
+            point.setIncrement1d(row.getStarIncrement1d());
+            trend.add(point);
+        }
+        vo.setStarTrend(trend);
+        vo.setStarIncrement7d(rows.isEmpty() ? 0 : rows.get(0).getStarIncrement7d());
     }
 
     /** 案例统计一次性查全表再按 repoId 取，避免 10 个卡片发 10 次 COUNT 查询 */
