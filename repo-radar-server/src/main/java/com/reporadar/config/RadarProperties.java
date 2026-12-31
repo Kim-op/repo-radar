@@ -21,6 +21,7 @@ public class RadarProperties {
     private Score score = new Score();
     private IssueCase issueCase = new IssueCase();
     private Article article = new Article();
+    private Shelf shelf = new Shelf();
 
     /** GitHub 只读接口配置（红线：不允许任何写操作） */
     @Data
@@ -232,6 +233,18 @@ public class RadarProperties {
 
         /** 生成后是否直接置为 APPROVED（默认 false：必须 Critic 通过才 APPROVED，且 M4 永不 PUBLISHED） */
         private boolean autoApprove = false;
+    }
+
+    /**
+     * 我的书架（读者侧视图，挂在 M7 的标记数据上）。
+     * <p>
+     * 只有一个开关，是为了"能退回去"：关掉之后接口返回 enabled=false、前端隐藏入口入口，
+     * 库里的反馈数据一行不动——用户过几天又想看，改回 true 即可，不用重新标。
+     */
+    @Data
+    public static class Shelf {
+        /** 书架总开关：false = 入口隐藏、接口只回 enabled=false，不查库 */
+        private boolean enabled = true;
     }
 
 }

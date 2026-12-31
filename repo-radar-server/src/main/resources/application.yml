@@ -92,6 +92,11 @@ radar:
     chain-auto-publish: true
     # 整链里 M4 是否强制重新生成。false = 已有卡片跳过（省 token），true = 全部重写
     chain-force-article: false
+  # 我的书架：读者侧视图，数据来自 M7 的 rr_user_feedback（不新增内容表）
+  # enabled=false 时：/api/shelf/list 只回 enabled=false（不查库），写接口抛 STATE_NOT_ALLOWED，
+  # 前端隐藏导航入口；rr_user_feedback / rr_shelf_pin 里的数据一行不动，改回 true 重启即恢复。
+  shelf:
+    enabled: true
   # M1 采集渠道：三档配额（当日新建 / 本周新建 / 活跃老项目）
   # 一键开关：tri-tier-enabled: false 立刻回到原来的"两条渠道各取一半"逻辑，
   # 代码里两套路径都保留，改配置即可切换，不需要回滚代码。
