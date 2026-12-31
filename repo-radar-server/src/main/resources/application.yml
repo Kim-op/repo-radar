@@ -84,6 +84,17 @@ radar:
     issue-days: 30
     case-per-repo: 3
     cron: "0 0 7 * * ?"
+  # M1 采集渠道：三档配额（当日新建 / 本周新建 / 活跃老项目）
+  # 一键开关：tri-tier-enabled: false 立刻回到原来的"两条渠道各取一半"逻辑，
+  # 代码里两套路径都保留，改配置即可切换，不需要回滚代码。
+  collect:
+    tri-tier-enabled: true
+    new-days: 2
+    week-days: 7
+    active-days: 30
+    quota-new: 20
+    quota-week: 15
+    quota-active: 15
   # M2 清洗参数（之前漏配，一直靠代码默认值跑，本次补齐）
   clean:
     rule-version: CLEAN_V1
