@@ -1,12 +1,8 @@
 <template>
   <div class="score-page">
-    <!-- 页面大标题 + 副标题 -->
+    <!-- 页面大标题（不写副标题：权重公式和日期在下面的工具条里都有） -->
     <header class="page-title">
       <h1>评分榜单</h1>
-      <p>
-        总分 = 热度×{{ weights.heat }} + 健康×{{ weights.health }} + 学习×{{ weights.learning }} − 风险扣分
-        <span class="dot">·</span>{{ date }}
-      </p>
     </header>
 
     <!-- 工具条：选日期 + 重跑 + 刷新 + 当日摘要（奶油玻璃 + 暖色弥散光斑） -->
@@ -77,25 +73,53 @@
       <div class="list-empty">这一天还没有评分，点「重跑评分」生成</div>
     </section>
 
-    <p class="list-foot">
-      右侧三格依次是 热度 / 健康 / 学习；名次按 总分降序 → star 降序 → repo_id 升序 全序排列。点任意一行打开 GitHub。
-    </p>
+    <!--
+      历史入选榜（V3 统计表）：这一块和上面的"当日榜"是两个维度——
+      上面看"今天谁进了"，这里看"谁反复进"。
+      数据不随日期选择器变，永远看整段历史，所以不跟着 date 走
+    -->
+    <div class="group-label group-label--stat">
+      <span class="group-name">历史入选榜</span>
+      <span class="group-count">{{ stats.length }} 个常客</span>
+    </div>
+
+    <section class="card stat-card">
+      <div v-if="!stats.length" class="list-empty">还没有入选记录，跑一次评分会自动统计</div>
+      <router-link
+        v-for="(s, i) in stats"
+        :key="s.repoId"
+        class="stat-row"
+        :to="{ name: 'repo-detail', params: { id: s.repoId } }"
+      >
+        <span class="stat-rank">{{ i + 1 }}</span>
+        <span class="stat-count">{{ s.selectedCount }}<em>次</em></span>
+        <div class="stat-main">
+          <span class="repo">{{ s.fullName }}</span>
+          <span class="stat-sub">
+            {{ s.firstSelectedDate }} → {{ s.lastSelectedDate }}
+            <span class="dot-sep">·</span>{{ s.language || '未知语言' }}
+            <span class="dot-sep">·</span>★ {{ s.starCount }}
+          </span>
+        </div>
+        <span class="chevron" aria-hidden="true"></span>
+      </router-link>
+    </section>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { runScore, getRanking } from '../api/score'
+import { runScore, getRanking, getSelectStat } from '../api/score'
 
 // 默认看今天
 const date = ref(new Date().toISOString().slice(0, 10))
 const rows = ref([])
+// 历史入选榜（V3 统计）：和当日榜分开存，切日期不用重拉
+const stats = ref([])
 const runResult = ref(null)
 const loading = ref(false)
 const running = ref(false)
-// 权重：跑过一次评分后由后端返回真实值，没跑过先用默认展示
-const weights = ref({ heat: 0.4, health: 0.25, learning: 0.35 })
 
 // 分数统一保留两位，null 安全
 const num = (v) => (v == null ? '-' : Number(v).toFixed(2))
@@ -130,13 +154,21 @@ async function loadRanking() {
   }
 }
 
+// 历史榜单独拉：失败不影响当日榜，两个请求互不阻塞
+async function loadStats() {
+  try {
+    stats.value = (await getSelectStat(20)) || []
+  } catch (e) {
+    stats.value = []
+  }
+}
+
 async function handleRun() {
   running.value = true
   try {
     runResult.value = await runScore(date.value)
-    weights.value = runResult.value.weights
     ElMessage.success(`评分完成：入选 ${runResult.value.selectedCount} 个`)
-    await loadRanking()
+    await Promise.all([loadRanking(), loadStats()])
   } catch (e) {
     ElMessage.error(e.message)
   } finally {
@@ -144,7 +176,10 @@ async function handleRun() {
   }
 }
 
-onMounted(loadRanking)
+onMounted(() => {
+  loadRanking()
+  loadStats()
+})
 </script>
 
 <style scoped>
@@ -454,6 +489,116 @@ onMounted(loadRanking)
   color: var(--ink-3);
 }
 
+/* ---------- 历史入选榜（V3） ---------- */
+/* 第三组分组标记换成浅粉：前两组已经是灰/天蓝、黄，历史榜用粉色把"另一类信息"区分开，不用紫色。
+   选择器要带 .score-page 前缀：全局 style.css 里「.group-label ~ .group-label .group-name」有三个类选择器，
+   只写两个类的 scoped 规则会被它压住，颜色改不动 */
+.score-page .group-label--stat.group-label .group-name::before {
+  background: #f2a7c3;
+  box-shadow: 0 0 0 3.5px rgba(242, 167, 195, 0.34);
+}
+
+.score-page .group-label--stat.group-label .group-count {
+  color: var(--magenta-deep);
+  background: rgba(212, 38, 111, 0.1);
+  border-color: rgba(212, 38, 111, 0.32);
+}
+
+.stat-card {
+  padding: 5px 6px 7px;
+  background-image:
+    radial-gradient(58% 84% at 10% -16%, rgba(212, 38, 111, 0.12), transparent 72%),
+    radial-gradient(56% 80% at 92% 116%, rgba(45, 182, 214, 0.24), transparent 70%);
+}
+
+.stat-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border-radius: var(--ios-r-md);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1),
+    background 0.16s ease, box-shadow 0.2s ease;
+}
+
+.stat-row + .stat-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: rgba(130, 102, 84, 0.16);
+}
+
+.stat-row:hover {
+  z-index: 3;
+  transform: scale(1.012);
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 12px 26px -14px rgba(122, 92, 70, 0.34);
+}
+
+.stat-row:hover::before,
+.stat-row:hover + .stat-row::before {
+  opacity: 0;
+}
+
+/* 名次用极淡的灰，视觉重心留给"次数" */
+.stat-rank {
+  flex-shrink: 0;
+  width: 20px;
+  font-size: 12px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* 次数是本块的主角：大字 + 天蓝，单位"次"缩成小字 */
+.stat-count {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 52px;
+  padding: 4px 9px;
+  border-radius: var(--ios-r-pill);
+  background: var(--cyan-tint);
+  color: var(--cyan-deep);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  justify-content: center;
+}
+
+.stat-count em {
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.stat-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.dot-sep {
+  margin: 0 4px;
+}
+
 @media (max-width: 700px) {
   .toolbar {
     padding: 13px 14px;
@@ -493,6 +638,15 @@ onMounted(loadRanking)
 
   .list-foot {
     margin: -2px 14px 0;
+  }
+
+  .stat-sub {
+    display: none;
+  }
+
+  .stat-row:hover {
+    transform: none;
+    box-shadow: none;
   }
 }
 </style>

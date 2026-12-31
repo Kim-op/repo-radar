@@ -2,6 +2,7 @@ package com.reporadar.modules.score.mapper;
 
 import com.mybatisflex.core.BaseMapper;
 import com.reporadar.modules.score.entity.RrRepoScore;
+import com.reporadar.modules.score.vo.DailyTrendVO;
 import com.reporadar.modules.score.vo.ScoreItemVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -88,4 +89,25 @@ public interface RrRepoScoreMapper extends BaseMapper<RrRepoScore> {
     List<ScoreItemVO> selectRanked(@Param("scoreDate") LocalDate scoreDate,
                                    @Param("ruleVersion") String ruleVersion,
                                    @Param("limit") int limit);
+
+    /**
+     * 按评分日期聚合趋势（首页柱状图）。
+     * <p>
+     * 一次 GROUP BY 把"每天评了多少、入选多少、入选均分多少"全算出来，
+     * 不在 Java 里循环查每天的榜单——日期一多就是 N 次 SQL。
+     * 只统计当前规则版本：换版本后新旧分数不可比，趋势图混在一起会误导。
+     * 排序在 SQL 里按日期升序，前端直接从左到右画；"只取最近 N 天"在 Service 里截，
+     * 因为 MySQL 版本不同时子查询 + LIMIT 的写法容易写拧，数据量小，截最后 N 条最直白。
+     */
+    @Select("""
+            SELECT score_date AS date,
+                   COUNT(*) AS scored_count,
+                   SUM(CASE WHEN selected = 1 THEN 1 ELSE 0 END) AS selected_count,
+                   ROUND(AVG(CASE WHEN selected = 1 THEN total_score END), 2) AS avg_total
+            FROM rr_repo_score
+            WHERE score_rule_version = #{ruleVersion}
+            GROUP BY score_date
+            ORDER BY score_date ASC
+            """)
+    List<DailyTrendVO> selectDailyTrend(@Param("ruleVersion") String ruleVersion);
 }

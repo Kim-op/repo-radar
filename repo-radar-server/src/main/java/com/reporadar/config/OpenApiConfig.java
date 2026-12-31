@@ -98,6 +98,18 @@ public class OpenApiConfig {
         return build("09-feedback", "反馈 M7", "/api/feedback/**");
     }
 
+    @Bean
+    public GroupedOpenApi pipelineApi() {
+        // 10 号分组：它不属于任何单个 M 模块，是"把 M1→M8 串成一条链"的编排层
+        return build("10-pipeline", "一键出刊", "/api/pipeline/**");
+    }
+
+    @Bean
+    public GroupedOpenApi shelfApi() {
+        // 11 号分组：读者侧视图，数据来自 M7 的标记，不产生新内容
+        return build("11-shelf", "我的书架", "/api/shelf/**");
+    }
+
     private GroupedOpenApi build(String group, String displayName, String pathPattern) {
         return GroupedOpenApi.builder()
                 .group(group)

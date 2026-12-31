@@ -145,6 +145,34 @@ public interface FeedMapper {
     LocalDate selectLatestIssueDateOfRepo(@Param("repoId") Long repoId);
 
     /**
+     * 某仓库的每日快照（详情页星标趋势的数据源），取最近 30 条。
+     * <p>
+     * 为什么按 DESC + LIMIT 取、再在 Java 侧反转：直接 ASC + LIMIT 取到的是"最早的 30 条"，
+     * 一个仓库快照攒到几百条后，图表会永远停在几个月前。DESC 取最近 30 条才是读者想看的"最近这段"。
+     * <p>
+     * 为什么用快照表而不是现查 GitHub：GitHub REST/GraphQL 都没有"星标历史"接口，
+     * 唯一的办法是自己每天存一条；rr_repo_daily_snapshot 本来就是 M1 采集时按日 upsert 的，
+     * 这里只是把已经存下来的历史读出来画线。
+     */
+    @Select("""
+            SELECT snapshot_date, star_count, star_increment_1d, star_increment_7d
+            FROM rr_repo_daily_snapshot
+            WHERE repo_id = #{repoId}
+            ORDER BY snapshot_date DESC
+            LIMIT 30
+            """)
+    List<StarPointRow> selectStarSnapshots(@Param("repoId") Long repoId);
+
+    /** 星标快照投影：只留画线要用的四列，raw_payload 那种大 JSON 不查 */
+    @Data
+    class StarPointRow {
+        private LocalDate snapshotDate;
+        private Integer starCount;
+        private Integer starIncrement1d;
+        private Integer starIncrement7d;
+    }
+
+    /**
      * 展示行：卡片实体 + JOIN 出来的仓库/评分字段。
      * <p>
      * 继承 RrRepoArticle 而不是重新声明 20 个字段：卡片字段以后加一个（比如封面图），

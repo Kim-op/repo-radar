@@ -41,6 +41,12 @@ public class RepoFeedDetailVO {
     @Schema(description = "星数")
     private Integer starCount;
 
+    @Schema(description = "星标趋势（按日期升序，最多最近 30 个快照点）；不足 2 个点时前端不画线")
+    private List<StarPointVO> starTrend;
+
+    @Schema(description = "最近一次快照的 7 日增量，没有历史快照时为 0")
+    private Integer starIncrement7d;
+
     @Schema(description = "Fork 数")
     private Integer forkCount;
 

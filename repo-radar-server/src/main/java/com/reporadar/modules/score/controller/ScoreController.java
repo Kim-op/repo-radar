@@ -2,8 +2,10 @@ package com.reporadar.modules.score.controller;
 
 import com.reporadar.common.api.Result;
 import com.reporadar.modules.score.service.ScoreService;
+import com.reporadar.modules.score.vo.DailyTrendVO;
 import com.reporadar.modules.score.vo.ScoreItemVO;
 import com.reporadar.modules.score.vo.ScoreResultVO;
+import com.reporadar.modules.score.vo.SelectStatVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -49,5 +51,33 @@ public class ScoreController {
             @Parameter(description = "返回条数，默认取配置 select-count")
             @RequestParam(required = false) Integer limit) {
         return Result.ok(scoreService.ranking(date, limit));
+    }
+
+    @Operation(summary = "查询历史入选榜",
+            description = "按「历史累计入选次数」排序，次数相同再按 star、仓库 id。"
+                    + "数据来自 V3 统计表（rr_repo_score 的物化结果），每轮评分结束自动刷新")
+    @GetMapping("/select-stat")
+    public Result<List<SelectStatVO>> selectStat(
+            @Parameter(description = "返回条数，默认 20，上限 200")
+            @RequestParam(required = false) Integer limit) {
+        return Result.ok(scoreService.selectStat(limit));
+    }
+
+    @Operation(summary = "重算历史入选统计",
+            description = "按 rr_repo_score 的真值整表重灌统计表。补跑历史数据后调一次，不改评分也能把统计补齐；"
+                    + "重复调用幂等")
+    @PostMapping("/select-stat/rebuild")
+    public Result<Integer> rebuildSelectStat() {
+        // 返回重算后的仓库条数，方便一眼判断"到底统计到了几个仓库"
+        return Result.ok(scoreService.rebuildSelectStat());
+    }
+
+    @Operation(summary = "每日评分趋势",
+            description = "按评分日期聚合：当日候选数、入选数、入选均分，首页柱状图用；默认最近 14 个评分日")
+    @GetMapping("/daily-trend")
+    public Result<List<DailyTrendVO>> dailyTrend(
+            @Parameter(description = "最多返回多少个评分日，默认 14，上限 90")
+            @RequestParam(required = false) Integer days) {
+        return Result.ok(scoreService.dailyTrend(days));
     }
 }
