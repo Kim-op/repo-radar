@@ -33,8 +33,14 @@
         <p v-if="pipeRun.message" class="pipe-hint">{{ pipeRun.message }}</p>
 
         <ol class="pipe-steps">
-          <li v-for="s in pipeRun.steps" :key="s.stage" class="pipe-step" :class="'is-' + (s.status || '').toLowerCase()">
-            <span class="pipe-stage">{{ s.stage }}</span>
+          <li
+            v-for="(s, i) in pipeRun.steps"
+            :key="s.stage"
+            class="pipe-step"
+            :class="'is-' + (s.status || '').toLowerCase()"
+            :data-stage="s.stage"
+          >
+            <span class="pipe-stage">{{ seq(i) }}</span>
             <span class="pipe-name">{{ s.name }}</span>
             <span class="pipe-detail">{{ s.detail || (s.status === 'RUNNING' ? '执行中…' : '') }}</span>
             <span class="pipe-step-cost">{{ s.costMs ? (s.costMs / 1000).toFixed(1) + 's' : '' }}</span>
@@ -44,23 +50,25 @@
 
       <!-- 没跑过的时候用六个阶段当这张卡的内容：比留一句"还没跑过整链"既饱满又不多话 -->
       <div v-else class="pipe-map">
-        <span v-for="s in PIPE_STAGES" :key="s.code" class="pipe-chip">
-          <span class="pipe-chip-code">{{ s.code }}</span>
+        <span v-for="(s, i) in PIPE_STAGES" :key="s.code" class="pipe-chip" :data-stage="s.code">
+          <span class="pipe-chip-code">{{ seq(i) }}</span>
           <span class="pipe-chip-name">{{ s.name }}</span>
         </span>
       </div>
     </section>
 
-    <!-- 刊期：横排卡片，一行一期太细，日期被挤在 52px 的小格里。
-         现在一期一张卡，日期放大成主信息，通过/待审/驳回自己排一行 -->
+    <!-- 刊期：扁卡横排。一天一期，攒上一个月就是 30 期，
+         所以默认只铺最近 8 期（两行），其余收在「展开全部」后面，展开后网格限高滚动 -->
     <div class="group-label">
       <span class="group-name">刊期</span>
-      <span class="group-count">{{ issues.length }} 期</span>
+      <span class="group-count">
+        共 {{ issues.length }} 期<span v-if="!issuesExpanded && issues.length > ISSUE_PAGE"> · 最近 {{ ISSUE_PAGE }} 期</span>
+      </span>
     </div>
 
-    <section v-if="issues.length" class="issue-grid">
+    <section v-if="issues.length" class="issue-grid" :class="{ 'is-scroll': issuesExpanded }">
       <div
-        v-for="it in issues"
+        v-for="it in visibleIssues"
         :key="it.id"
         class="issue-card"
         :class="{ 'is-on': it.id === selectedId }"
@@ -69,26 +77,26 @@
         <div class="issue-top">
           <span class="issue-date">{{ it.issueDate.slice(5) }}</span>
           <span class="issue-year">{{ it.issueDate.slice(0, 4) }}</span>
-          <span class="tag" :class="it.publishStatus === 'PUBLISHED' ? 'tag--cases' : 'tag--none'">
+          <span class="issue-state" :class="it.publishStatus === 'PUBLISHED' ? 'is-on' : 'is-draft'">
             {{ it.publishStatus === 'PUBLISHED' ? '已发布' : '草稿' }}
           </span>
+
+          <!-- 按钮挪进第一行右侧，卡片才能压成三行；必须 @click.stop，否则点发布会顺带选中这一期 -->
+          <div class="issue-acts" @click.stop>
+            <button v-if="it.publishStatus !== 'PUBLISHED'" class="act act--primary" :disabled="busy" @click="doPublish(it.id)">
+              发布
+            </button>
+            <button v-else class="act act--danger" :disabled="busy" @click="doUnpublish(it.id)">下架</button>
+          </div>
         </div>
 
         <div class="issue-title">{{ it.title }}</div>
 
-        <div class="row-tags">
-          <span class="tag">{{ it.itemCount }} 个项目</span>
-          <span class="tag">通过 {{ it.approvedCount }}</span>
-          <span v-if="it.pendingCount" class="tag tag--time">待审 {{ it.pendingCount }}</span>
-          <span v-if="it.rejectedCount" class="tag tag--none">驳回 {{ it.rejectedCount }}</span>
-        </div>
-
-        <!-- 按钮在卡内，必须 @click.stop，否则点发布会顺带选中这一期 -->
-        <div class="issue-acts" @click.stop>
-          <button v-if="it.publishStatus !== 'PUBLISHED'" class="act act--primary" :disabled="busy" @click="doPublish(it.id)">
-            发布
-          </button>
-          <button v-else class="act act--danger" :disabled="busy" @click="doUnpublish(it.id)">下架</button>
+        <div class="issue-stat">
+          <span>{{ it.itemCount }} 个项目</span>
+          <span class="issue-stat-ok">通过 {{ it.approvedCount }}</span>
+          <span v-if="it.pendingCount" class="issue-stat-wait">待审 {{ it.pendingCount }}</span>
+          <span v-if="it.rejectedCount" class="issue-stat-no">驳回 {{ it.rejectedCount }}</span>
         </div>
       </div>
     </section>
@@ -96,6 +104,16 @@
     <section v-else class="card list-card">
       <div class="list-empty">还没有任何刊期，先去跑 M4 生成</div>
     </section>
+
+    <!-- 期数一多，这里是"总闸"：不展开就永远是两行高，页面不会越用越往下长。
+         必须放在 v-if / v-else 这对兄弟节点之后——夹在中间会把 v-else 的配对打断 -->
+    <button
+      v-if="issues.length > ISSUE_PAGE"
+      class="issue-more"
+      @click="issuesExpanded = !issuesExpanded"
+    >
+      {{ issuesExpanded ? '收起' : `展开全部 ${issues.length} 期` }}
+    </button>
 
     <!-- 刊期明细 -->
     <template v-if="detail">
@@ -184,7 +202,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   getIssues,
   getIssueDetail,
@@ -206,6 +224,14 @@ const rejectReason = ref('')
 const feedback = ref({ total: 0, byType: {}, labels: {}, notInterested: [] })
 const busy = ref(false)
 
+// 刊期是"一天一期"，攒一个月就 30 张卡。默认只铺 8 期（4 列 × 2 行），
+// 装得下一天到两周的量；再多就收进「展开全部」，展开后网格限高滚动，页面不会越用越长
+const ISSUE_PAGE = 8
+const issuesExpanded = ref(false)
+const visibleIssues = computed(() =>
+  issuesExpanded.value ? issues.value : issues.value.slice(0, ISSUE_PAGE),
+)
+
 // 一键出刊的状态：pipeRun 是后端最近一次整链快照，pipeBusy 只管"按钮是否可点"
 const pipeRun = ref(null)
 const pipeBusy = ref(false)
@@ -217,15 +243,20 @@ const PIPE_LABEL = {
   BUSY: '上一次还在跑',
 }
 
-// 整链的六个阶段：没跑过的时候拿它当"卡里的内容"，跑过了就用后端回来的 steps
+// 整链的六个阶段：没跑过的时候拿它当"卡里的内容"，跑过了就用后端回来的 steps。
+// code 用后端 StepDef 的模块编号（M1/M2/M3/M5/M4/M8）做 key 与 data-stage 便于排查，页面上只给读者看 01~06 的顺序号：
+// 模块编号本身是不连续的（M5 先于 M4、M6 是读者端推文流、M7 是反馈），直接摊在界面上会让人误以为是漏号。
 const PIPE_STAGES = [
   { code: 'M1', name: '采集' },
   { code: 'M2', name: '清洗去重' },
   { code: 'M3', name: '评分筛选' },
   { code: 'M5', name: '排障证据' },
   { code: 'M4', name: '写项目卡' },
-  { code: 'M6', name: '发布推文' },
+  { code: 'M8', name: '发布刊期' },
 ]
+
+// 顺序号：01 / 02 … 06，跟着跑的顺序走，不跟模块编号走
+const seq = (i) => String(i + 1).padStart(2, '0')
 
 const STATUS_LABEL = { APPROVED: '已通过', PENDING: '待审', REJECTED: '已驳回', MISSING: '缺卡' }
 const statusLabel = (s) => STATUS_LABEL[s] || s
@@ -233,7 +264,8 @@ const statusLabel = (s) => STATUS_LABEL[s] || s
 const statusClass = (s) => (s === 'APPROVED' ? '' : s === 'PENDING' ? 'tag--time' : 'tag--none')
 
 const loadIssues = async () => {
-  issues.value = await getIssues(10)
+  // 后端默认只给 10 期，那个默认值是给"最近几期"用的；后台要能翻到全部，所以显式要 50（后端上限）
+  issues.value = await getIssues(50)
 }
 const loadDetail = async (id) => {
   detail.value = await getIssueDetail(id)

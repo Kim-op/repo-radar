@@ -17,6 +17,15 @@ public interface FeedbackService {
     /** 切换一个反馈：有就删、没有就加，返回切换后的完整状态 */
     FeedbackStateVO toggle(Long repoId, Long articleId, String feedbackType);
 
+    /**
+     * 自动判定记一条「读过」（停留够久 / 滚到底时由前端触发）。
+     * <p>
+     * 和 {@link #toggle} 分开是硬要求：toggle 是"有就删"，自动判定若复用它，
+     * 同一个仓库打开两次会"加一条、再删一条"互相抵消。这个方法只做幂等新增。
+     * 用户明确取消过的仓库（rr_user_read_optout）和自己手点过的，都不再写。
+     */
+    FeedbackStateVO autoRead(Long repoId, Long articleId);
+
     /** 某仓库当前的反馈状态 */
     FeedbackStateVO state(Long repoId);
 

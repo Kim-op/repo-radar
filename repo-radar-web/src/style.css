@@ -50,6 +50,16 @@
   --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.92);
   --glass-blur: saturate(130%) blur(32px);
 
+  /* 卡片底色上那层"蓝→粉极淡渐变"。全站唯一一份浓度，深浅以首页（今日观察）的卡为准：
+     榜单原来在自己 scoped 样式里多叠了三处径向光斑（青色 .3 骑在左上角），所以看着比
+     别的页深一档；按用户 2027-01-01 的决定，那份光斑撤掉，四页统一回到这一条渐变 */
+  --card-wash: linear-gradient(
+    135deg,
+    rgba(45, 182, 214, 0.2) 0%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(212, 38, 111, 0.18) 100%
+  );
+
   /* ---------- 圆角（大圆角、柔和） ---------- */
   --ios-r-xl: 26px;
   --ios-r-lg: 20px;
@@ -273,6 +283,13 @@ td {
   max-width: 1120px;
 }
 
+/* 详情页：也跟首页一档 1120。这一页不是纯长文，是"仓库头 + 星标趋势 + 观察卡 + 案例"，
+   780 只够一列卡片，星标趋势图被压到 700 出头，一换页横向就断一截。
+   正文段落本身另有 .detail-page 的行宽约束，放宽容器不会让段落变成一长行 */
+.ios-main.is-detail {
+  max-width: 1120px;
+}
+
 .page-title {
   padding: 4px 4px 16px;
 }
@@ -312,13 +329,8 @@ td {
 .card {
   position: relative;
   background: var(--glass-card);
-  /* 卡片自身带一层蓝→粉极淡渐变，避免纯白死板 */
-  background-image: linear-gradient(
-    135deg,
-    rgba(45, 182, 214, 0.2) 0%,
-    rgba(255, 255, 255, 0) 40%,
-    rgba(212, 38, 111, 0.18) 100%
-  );
+  /* 卡片自身带一层蓝→粉极淡渐变，避免纯白死板；浓度统一定义在 --card-wash 里 */
+  background-image: var(--card-wash);
   -webkit-backdrop-filter: saturate(150%) blur(34px);
   backdrop-filter: saturate(150%) blur(34px);
   border: 1px solid var(--glass-border);
@@ -800,8 +812,10 @@ td {
 
 /* 榜单行的迷你星标折线：填住仓库名与分数之间那片空白。
    做法是让它吃掉剩余宽度（flex:1），仓库名那一块改成按内容宽度、最多占 44%，
-   否则 .row-main 会把空白全吞掉、折线还是被挤到最右边，中间照样是空的 */
-.score-page .row-main {
+   否则 .row-main 会把空白全吞掉、折线还是被挤到最右边，中间照样是空的。
+   选择器挂 .score-row 而不是 .score-page：.score-page 是首页/详情/后台共用的页面壳，
+   挂它会顺手把审核后台项目行的 .row-main 也收窄，右侧按钮就跟内容一起飘了 */
+.score-row .row-main {
   flex: 0 1 auto;
   max-width: 44%;
 }
@@ -871,6 +885,24 @@ td {
   line-height: 14px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+/* 快照不足 2 点的行：线画不出来，但格子照占。
+   虚线用重复渐变画（6px 实 + 6px 空），不引 SVG，省一个坐标系统 */
+.row-trend--flat .spark-flat-line {
+  flex: 1 1 auto;
+  height: 1px;
+  border-radius: 1px;
+  background-image: linear-gradient(90deg, rgba(45, 182, 214, 0.34) 0 6px, transparent 6px 12px);
+  background-size: 12px 1px;
+  background-repeat: repeat-x;
+}
+
+.spark-none {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
 .row-score {
@@ -1091,6 +1123,41 @@ td {
   gap: 7px;
 }
 
+/* 详情页的速读三条：与首页卡片（.fc-quick）同一套视觉语言，
+   但在这里是"先看结论"的第一段，所以给一块极淡底 + 虚线分隔，和下面的亮点列表区分开 */
+.quick-read {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-strong);
+  background: var(--fill-2);
+}
+
+.quick-read li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.quick-read-i {
+  flex: 0 0 auto;
+  width: 16px;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan-deep);
+  opacity: 0.75;
+}
+
 .highlights li {
   position: relative;
   padding-left: 18px;
@@ -1295,23 +1362,52 @@ td {
    ============================================================ */
 
 /* ---------- M8：刊期卡 ----------
-   原来一期占一行、日期挤在 52px 的小格里，整块看上去像一张窄台账。
-   现在一期一张卡横排：日期是主信息，状态与计数自己占一行，按钮贴在卡底。 */
+   一天一期，一个月就是 30 张，卡片必须是"扁"的：三行打完（日期+状态+按钮 / 期名 / 计数），
+   4 列铺开。原来一期一张 200 多高的大卡，两期就占半屏，期数一多整页被卡片埋掉。 */
 .issue-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* 展开全部时限高滚动：不展开是 2 行高，展开封顶 3 行高，再多的期数在框里滚——
+   这样"项目行"那块永远在首屏下沿看得见，页面不会因为期数变多而无限往下长 */
+.issue-grid.is-scroll {
+  max-height: 312px;
+  overflow-y: auto;
+  padding-right: 4px;
+  /* 底边淡出，暗示"下面还有"，比硬切一半卡片干净 */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), rgba(0, 0, 0, 0.12));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), rgba(0, 0, 0, 0.12));
+}
+
+/* 滚动条画细一点、别占 15px 把卡挤窄 */
+.issue-grid.is-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.issue-grid.is-scroll::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgba(130, 102, 84, 0.26);
+}
+
+.issue-grid.is-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(130, 102, 84, 0.42);
 }
 
 .issue-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px 20px 14px;
-  border-radius: var(--ios-r-lg);
+  gap: 6px;
+  padding: 13px 15px 12px;
+  border-radius: var(--ios-r-md);
   border: 1px solid var(--glass-border);
   background: var(--glass-card);
+  /* 与 .card / .list-card 同一条渐变（深浅对齐首页） */
+  background-image: var(--card-wash);
+  -webkit-backdrop-filter: saturate(150%) blur(34px);
+  backdrop-filter: saturate(150%) blur(34px);
   box-shadow: var(--glass-inner), var(--ios-shadow-card);
   cursor: pointer;
   transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1),
@@ -1323,54 +1419,146 @@ td {
   border-color: var(--line-strong);
 }
 
-/* 正在看的那一期：左侧洋红竖条 + 白底，一眼分出"选中"，不靠 hover 放大 */
+/* 正在看的那一期：左侧洋红竖条 + 更实一点的白，一眼分出"选中"。
+   这里只覆盖 background-color，不能写 background 简写——那会把 --card-wash 洗掉，
+   同屏就又多出第四种底色 */
 .issue-card.is-on {
-  background: rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.86);
   box-shadow: inset 3px 0 0 var(--magenta), var(--glass-inner),
     0 14px 30px -20px rgba(122, 92, 70, 0.4);
 }
 
+/* 第一行：日期 + 年份 + 发布状态 + 操作按钮全在一条线上，不再单独占一行放按钮 */
 .issue-top {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .issue-date {
-  font-size: 26px;
-  line-height: 31px;
-  font-weight: 620;
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 640;
   letter-spacing: -0.02em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
 .issue-year {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
-/* 期名只留一行极淡的说明，日期已经是大字，不重复强调 */
+/* 发布状态用一个小圆点 + 文字，比原来的胶囊省高度，也不跟下面那行计数标签撞 */
+.issue-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.issue-state::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.issue-state.is-on {
+  color: var(--cyan-deep);
+}
+
+.issue-state.is-draft {
+  color: var(--ink-3);
+}
+
+/* 期名一行就够，日期已经是主信息，不重复强调 */
 .issue-title {
-  font-size: 12.5px;
-  line-height: 17px;
+  font-size: 12px;
+  line-height: 16px;
   color: var(--ink-3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 计数压成一行纯文字、圆点分隔：三枚胶囊会把卡片再撑高一行 */
+.issue-stat {
+  display: flex;
+  align-items: center;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.issue-stat > span + span::before {
+  content: '·';
+  margin: 0 6px;
+  color: rgba(130, 102, 84, 0.34);
+}
+
+.issue-stat-ok {
+  color: var(--cyan-deep);
+}
+
+.issue-stat-wait {
+  color: var(--yellow-deep);
+}
+
+.issue-stat-no {
+  color: var(--magenta);
+}
+
 .issue-acts {
   display: flex;
   justify-content: flex-end;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid rgba(130, 102, 84, 0.12);
+  gap: 6px;
+  margin-left: auto;
 }
 
-@media (max-width: 1000px) {
+/* 卡内按钮比行内按钮再小一号：整卡才 100 出头，按钮太大会变成视觉主体 */
+.issue-acts .act {
+  padding: 3px 10px;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+/* 期数超出一屏时，这里是"总闸" */
+.issue-more {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: var(--ios-r-md);
+  border: 1px dashed rgba(130, 102, 84, 0.26);
+  background: rgba(255, 255, 255, 0.42);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.issue-more:hover {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(45, 182, 214, 0.5);
+  color: var(--cyan-deep);
+}
+
+@media (max-width: 1180px) {
+  .issue-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
   .issue-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1388,6 +1576,9 @@ td {
   display: flex;
   align-items: center;
   gap: 6px;
+  /* 每行通过的按钮数不一样（已通过的那行少一个"通过"），
+     靠 margin-left:auto 把它们按右边缘对齐，而不是跟着内容宽度飘 */
+  margin-left: auto;
 }
 
 .act {
@@ -1982,12 +2173,10 @@ td {
   border-radius: var(--ios-r-xl);
   border: 1px solid var(--glass-border);
   background: var(--glass-card);
-  background-image: linear-gradient(
-    135deg,
-    rgba(45, 182, 214, 0.1) 0%,
-    rgba(255, 255, 255, 0) 44%,
-    rgba(212, 38, 111, 0.09) 100%
-  );
+  /* 与 .card / .list-card 同一条渐变（深浅对齐首页） */
+  background-image: var(--card-wash);
+  -webkit-backdrop-filter: saturate(150%) blur(34px);
+  backdrop-filter: saturate(150%) blur(34px);
   box-shadow: var(--glass-inner), var(--ios-shadow-card);
   transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1),
     border-color 0.2s ease, box-shadow 0.2s ease;
@@ -2054,6 +2243,26 @@ td {
   font-size: 11.5px;
   color: var(--ink-2);
   background: var(--fill);
+}
+
+/* 页头第二段数字：项目数去重、标记数不去重，两个数不一样时才有必要补这一截 */
+.shelf-marks {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+/* 「自动」小字：读过是系统按停留/滚到底记的，不是用户自己点的，得让他一眼看出来
+   才不会被误会成"我没点过怎么就有了"；弱化处理，不抢类型标签 */
+.shelf-auto,
+.fb-auto {
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: var(--ios-r-pill);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  background: rgba(130, 102, 84, 0.08);
+  vertical-align: middle;
 }
 
 /* 简介整段显示、不截断：用户明确要求"介绍能显示完全" */

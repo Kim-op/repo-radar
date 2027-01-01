@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.reporadar.common.exception.BusinessException;
 import com.reporadar.common.exception.ErrorCode;
+import com.reporadar.config.RadarProperties;
 import com.reporadar.modules.article.entity.RrDailyIssue;
 import com.reporadar.modules.collect.entity.RrRepo;
 import com.reporadar.modules.feed.mapper.FeedMapper;
@@ -61,6 +62,8 @@ public class FeedServiceImpl implements FeedService {
     private final IssueCaseService issueCaseService;
     /** 用来解析 highlights_json；Spring Boot 已自动配置这个 Bean，直接注入即可 */
     private final ObjectMapper objectMapper;
+    /** 速读开关（radar.article.quick-read-enabled）：关掉后返回空数组，前端整块不渲染 */
+    private final RadarProperties props;
 
     @Override
     public List<LocalDate> dates() {
@@ -213,6 +216,10 @@ public class FeedServiceImpl implements FeedService {
         item.setTitle(row.getTitle());
         item.setOneLineIntro(row.getOneLineIntro());
         item.setHighlights(parseHighlights(row.getHighlightsJson()));
+        // 速读：与 highlights 同一套容错，解析不出来就当没有（前端不渲染）；开关关掉也返回空
+        item.setQuickRead(props.getArticle().isQuickReadEnabled()
+                ? parseHighlights(row.getQuickReadJson())
+                : List.of());
 
         item.setLearningLevel(row.getLearningLevel());
         item.setLearningLevelLabel(LEARNING_LABEL.get(row.getLearningLevel()));

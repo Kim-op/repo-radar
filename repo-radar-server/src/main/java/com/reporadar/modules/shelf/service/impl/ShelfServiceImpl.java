@@ -71,6 +71,35 @@ public class ShelfServiceImpl implements ShelfService {
         vo.setEnabled(true);
 
         List<ShelfMapper.ShelfRow> rows = shelfMapper.selectShelf(LOCAL_USER);
+
+        // ① 先按仓库聚合：一个仓库在书架上只能是一张卡，不能因为"既收藏又读过"出现两遍。
+        //    rows 是按标记来的（同仓库多条），这里折叠成 repoId → 一张卡 + 全部标记。
+        Map<String, List<String>> typesOf = new LinkedHashMap<>();
+        Map<Long, ShelfMapper.ShelfRow> primary = new LinkedHashMap<>();
+        Set<String> autoReadRepos = new java.util.HashSet<>();
+        for (ShelfMapper.ShelfRow row : rows) {
+            if (!ALL_TYPES.contains(row.getFeedbackType())) {
+                // 库里出现了代码不认识的类型（比如以后加了新标记）：跳过并留一条日志，
+                // 而不是把它塞进某一栏里凑数
+                log.warn("书架遇到未知标记类型 {}（repoId={}），已跳过", row.getFeedbackType(), row.getRepoId());
+                continue;
+            }
+            typesOf.computeIfAbsent(typeKey(row.getRepoId()), k -> new ArrayList<>()).add(row.getFeedbackType());
+            // "自动"看的是 READ 那条自身，不能只看主行：主行可能是手动收藏，自动读过的是另一行
+            if ("READ".equals(row.getFeedbackType()) && Boolean.TRUE.equals(row.getAutoMarked())) {
+                autoReadRepos.add(typeKey(row.getRepoId()));
+            }
+            // 主行 = 排序最靠前的那条（SQL 已按 置顶 → 日期 → id 排好）：置顶和"最近标记"日期跟着它走。
+            // 卡片标题单独兜一层：最早那条可能还没有项目卡，后面某条有，就用后面的（但不动日期）
+            ShelfMapper.ShelfRow cur = primary.get(row.getRepoId());
+            if (cur == null) {
+                primary.put(row.getRepoId(), row);
+            } else if (cur.getArticleTitle() == null && row.getArticleTitle() != null) {
+                cur.setArticleId(row.getArticleId());
+                cur.setArticleTitle(row.getArticleTitle());
+            }
+        }
+
         Map<String, ShelfGroupVO> buckets = new LinkedHashMap<>();
         for (Map.Entry<String, String> e : SHELF_TYPES.entrySet()) {
             ShelfGroupVO g = new ShelfGroupVO();
@@ -87,27 +116,44 @@ public class ShelfServiceImpl implements ShelfService {
         }
 
         int total = 0;
-        for (ShelfMapper.ShelfRow row : rows) {
-            ShelfGroupVO g = buckets.get(row.getFeedbackType());
-            if (g == null) {
-                if (ALL_TYPES.contains(row.getFeedbackType())) {
+        for (Map.Entry<Long, ShelfMapper.ShelfRow> e : primary.entrySet()) {
+            ShelfMapper.ShelfRow row = e.getValue();
+            // 标记按产品顺序排好再收：同一栏目里前端就照这个顺序挂小标签
+            List<String> types = SHELF_TYPES.keySet().stream()
+                    .filter(typesOf.get(typeKey(e.getKey()))::contains)
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            if (props.getShelf().isShowNotInterested()
+                    && typesOf.get(typeKey(e.getKey())).contains("NOT_INTERESTED")) {
+                types.add("NOT_INTERESTED");
+            }
+
+            boolean placed = false;
+            for (String type : types) {
+                ShelfGroupVO g = buckets.get(type);
+                if (g == null) {
                     // 合法标记但这一栏没开（默认的「不感兴趣」就是这种情况）：静默跳过，不是异常
                     log.debug("书架隐藏标记类型 {}（repoId={}），可用 radar.shelf.show-not-interested 打开",
-                            row.getFeedbackType(), row.getRepoId());
-                } else {
-                    // 库里出现了代码不认识的类型（比如以后加了新标记）：跳过并留一条日志，
-                    // 而不是把它塞进某一栏里凑数
-                    log.warn("书架遇到未知标记类型 {}（repoId={}），已跳过", row.getFeedbackType(), row.getRepoId());
+                            type, row.getRepoId());
+                    continue;
                 }
-                continue;
+                // 同一个对象放进多栏：跨栏出现是"筛选视图"，同栏内绝不重复
+                ShelfItemVO item = toItem(row, types, autoReadRepos.contains(typeKey(e.getKey())));
+                g.getItems().add(item);
+                g.setCount(g.getCount() + 1);
+                placed = true;
             }
-            g.getItems().add(toItem(row));
-            g.setCount(g.getCount() + 1);
-            total++;
+            if (placed) {
+                total++;
+            }
         }
         vo.setTotal(total);
         vo.setGroups(new ArrayList<>(buckets.values()));
         return vo;
+    }
+
+    /** 聚合用的键：Map 的键要能表达任意 repoId，不用 Long 装箱做键也避免 null */
+    private static String typeKey(Long repoId) {
+        return "r" + repoId;
     }
 
     @Override
@@ -153,18 +199,21 @@ public class ShelfServiceImpl implements ShelfService {
         }
     }
 
-    private ShelfItemVO toItem(ShelfMapper.ShelfRow row) {
+    private ShelfItemVO toItem(ShelfMapper.ShelfRow row, List<String> types, boolean autoRead) {
         ShelfItemVO item = new ShelfItemVO();
         item.setRepoId(row.getRepoId());
         item.setRepoFullName(row.getRepoFullName());
         item.setDescription(row.getDescription());
         item.setLanguage(row.getLanguage());
         item.setStarCount(row.getStarCount());
-        item.setFeedbackType(row.getFeedbackType());
+        // 主类型取聚合后的第一个（收藏优先），前端分栏和"移出"都靠 activeType 而不是它
+        item.setFeedbackType(types.isEmpty() ? row.getFeedbackType() : types.get(0));
+        item.setTypes(new ArrayList<>(types));
         item.setFeedbackDate(row.getFeedbackDate());
         item.setArticleId(row.getArticleId());
         item.setArticleTitle(row.getArticleTitle());
         item.setPinned(Boolean.TRUE.equals(row.getPinned()));
+        item.setAutoMarked(autoRead);
         return item;
     }
 }

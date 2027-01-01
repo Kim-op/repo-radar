@@ -4,7 +4,7 @@
          页头跟审核后台/榜单同一套 .page-title（34px + 玫红竖条），四个页面看起来才是一家人 -->
     <header class="page-title shelf-head">
       <h1>我的书架</h1>
-      <span class="shelf-total" v-if="enabled">{{ total }} 个项目</span>
+      <span class="shelf-total" v-if="enabled">{{ total }} 个项目<span v-if="markCount > total" class="shelf-marks"> · {{ markCount }} 条标记</span></span>
     </header>
 
     <!-- 功能关闭：不报错，只说清楚怎么打开 -->
@@ -36,7 +36,7 @@
       <ul v-else class="shelf-list">
         <li
           v-for="item in visible"
-          :key="item.feedbackType + '-' + item.repoId"
+          :key="item.repoId"
           class="shelf-row"
           :class="{ 'is-pinned': item.pinned }"
         >
@@ -48,7 +48,9 @@
                 <div class="shelf-name-line">
                   <span class="shelf-name">{{ item.repoFullName }}</span>
                   <span v-if="item.pinned" class="shelf-pin-tag">置顶</span>
-                  <span class="shelf-type">{{ typeLabel(item.feedbackType) }}</span>
+                  <!-- 一个项目一行：它身上的每个标记都挂成小标签，不再拆成多行重复出现 -->
+                  <span v-for="t in typesOf(item)" :key="t" class="shelf-type">{{ typeLabel(t) }}</span>
+                  <span v-if="item.autoMarked" class="shelf-auto">自动</span>
                 </div>
                 <div class="shelf-meta">
                   <span v-if="item.language">{{ item.language }}</span>
@@ -87,22 +89,39 @@ const loaded = ref(false)
 const enabled = ref(true)
 const groups = ref([])
 const activeType = ref('ALL')
+// 后端给的是"去重后的项目数"：一个项目既收藏又读过只算 1 个，各栏的数字仍是各自的标记数
+const repoCount = ref(0)
 
-const total = computed(() => groups.value.reduce((sum, g) => sum + g.count, 0))
+const total = computed(() => repoCount.value)
+
+// 标记总数（各栏之和）：比项目数大，说明有项目同时被打上了多个标记
+const markCount = computed(() => groups.value.reduce((sum, g) => sum + (g.count || 0), 0))
 
 // 「全部」不是后端返回的栏，是前端为了方便一次看完加的
 const tabs = computed(() => [{ type: 'ALL', label: '全部', count: total.value }, ...groups.value])
 
 const visible = computed(() => {
   if (activeType.value === 'ALL') {
-    // 后端已按"置顶→标记日期倒序"排好，但分栏拼接会把置顶项按栏序打散，
-    // 所以在「全部」里再把置顶的提一遍（同栏内仍保持后端的日期顺序）
-    const all = groups.value.flatMap((g) => g.items)
+    // 后端按「仓库」聚合，但同一个项目会同时属于收藏栏和读过栏（筛选视图各出现一次），
+    // 「全部」里必须再按 repoId 去一次重，否则又是两遍同样的卡。
+    // 置顶的提到最前（栏内顺序仍沿用后端的标记日期倒序）
+    const seen = new Set()
+    const all = []
+    for (const g of groups.value) {
+      for (const i of g.items) {
+        if (seen.has(i.repoId)) continue
+        seen.add(i.repoId)
+        all.push(i)
+      }
+    }
     return [...all.filter((i) => i.pinned), ...all.filter((i) => !i.pinned)]
   }
   const hit = groups.value.find((g) => g.type === activeType.value)
   return hit ? hit.items : []
 })
+
+// 一行的标签集合：老接口没有 types 时退回单类型，避免升级瞬间白页
+const typesOf = (item) => (item.types && item.types.length ? item.types : [item.feedbackType])
 
 const typeLabel = (type) => (groups.value.find((g) => g.type === type) || {}).label || type
 
@@ -115,10 +134,12 @@ const load = async () => {
     const data = await getShelf()
     enabled.value = data.enabled !== false
     groups.value = data.groups || []
+    repoCount.value = data.total || 0
   } catch (e) {
     // 失败也要把 loaded 置上：否则页面上既没有数据也没有提示，看着像白屏
     enabled.value = true
     groups.value = []
+    repoCount.value = 0
     console.warn('书架加载失败', e)
   } finally {
     loading.value = false
@@ -139,15 +160,22 @@ const togglePin = async (item) => {
 }
 
 const remove = async (item) => {
+  // 在某一栏里点移出 = 只撤这一栏的标记（收藏里移出，不会把「读过」也删掉）；
+  // 在「全部」里点移出 = 这个项目整个离开书架，身上的标记一起撤掉。
+  const inTab = activeType.value !== 'ALL'
+  const types = inTab ? [activeType.value] : typesOf(item)
+  const where = types.map(typeLabel).join('、')
   // 站内确认弹窗（原来是 window.confirm，浏览器皮肤跟整站材质不搭）
-  const ok = await confirmAction(`把 ${item.repoFullName} 从「${typeLabel(item.feedbackType)}」里移出？`, {
+  const ok = await confirmAction(`把 ${item.repoFullName} 从「${where}」里移出？`, {
     title: '移出书架',
     confirmText: '移出',
     danger: true,
   })
   if (!ok) return
   try {
-    await removeShelfItem(item.repoId, item.feedbackType)
+    for (const t of types) {
+      await removeShelfItem(item.repoId, t)
+    }
     await load()
   } catch (e) {
     console.warn('移出失败', e)

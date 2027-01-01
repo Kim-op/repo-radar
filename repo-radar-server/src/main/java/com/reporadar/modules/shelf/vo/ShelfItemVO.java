@@ -30,8 +30,17 @@ public class ShelfItemVO {
     @Schema(description = "当前星标数", example = "20491")
     private Integer starCount;
 
-    @Schema(description = "标记类型：READ / FAVORITE / READ_LATER / NOT_INTERESTED")
+    @Schema(description = "主标记类型（分类归属用）：READ / FAVORITE / READ_LATER / NOT_INTERESTED")
     private String feedbackType;
+
+    /**
+     * 这个仓库身上的全部标记，按「收藏 → 稍后读 → 读过」的产品顺序。
+     * <p>
+     * 书架一行 = 一个仓库，不是一行一个标记：同一个项目可以既收藏又读过，
+     * 那就一条卡片上挂两个小标签，而不是在列表里出现两遍。
+     */
+    @Schema(description = "全部标记类型，按产品顺序", example = "[\"FAVORITE\",\"READ\"]")
+    private java.util.List<String> types;
 
     @Schema(description = "标记日期", example = "2026-12-31")
     private LocalDate feedbackDate;
@@ -44,4 +53,7 @@ public class ShelfItemVO {
 
     @Schema(description = "是否置顶")
     private boolean pinned;
+
+    @Schema(description = "这条标记是不是系统自动判定的（目前只有「读过」会为 true）")
+    private boolean autoMarked;
 }

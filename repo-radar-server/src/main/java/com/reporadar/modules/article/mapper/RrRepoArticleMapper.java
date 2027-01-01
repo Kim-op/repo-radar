@@ -5,6 +5,7 @@ import com.reporadar.modules.article.entity.RrRepoArticle;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -35,6 +36,34 @@ public interface RrRepoArticleMapper extends BaseMapper<RrRepoArticle> {
             ORDER BY it.item_order ASC, a.id ASC
             """)
     List<ArticleListRow> selectListByDate(@Param("issueDate") java.time.LocalDate issueDate);
+
+    /**
+     * 速读回填候选：还没有速读、且卡已经是 APPROVED 的记录（即 WRITER_V1 时代产出的老卡）。
+     * <p>
+     * 只挑 APPROVED 是有意的：PENDING/REJECTED 的卡下次重跑会自己补上速读，
+     * 没必要花一次模型调用去压一张可能被改写的卡。
+     */
+    @Select("""
+            SELECT a.*, r.full_name AS repo_full_name
+            FROM rr_repo_article a
+            JOIN rr_repo r ON r.id = a.repo_id
+            WHERE a.quick_read_json IS NULL
+              AND a.review_status = 'APPROVED'
+            ORDER BY a.id ASC
+            """)
+    List<ArticleListRow> selectQuickReadMissing();
+
+    /** 回填写库：只动这一列（外加 update_time），不碰任何已定稿的字段 */
+    @Update("UPDATE rr_repo_article SET quick_read_json = #{quickReadJson}, update_time = NOW() WHERE id = #{id}")
+    int updateQuickReadJson(@Param("id") Long id, @Param("quickReadJson") String quickReadJson);
+
+    /** 总卡数（回填进度分母） */
+    @Select("SELECT COUNT(*) FROM rr_repo_article")
+    int countAll();
+
+    /** 已有速读的卡数（回填进度分子） */
+    @Select("SELECT COUNT(*) FROM rr_repo_article WHERE quick_read_json IS NOT NULL")
+    int countWithQuickRead();
 
     /** 列表查询的投影行：实体字段 + 三个 JOIN 出来的展示字段 */
     class ArticleListRow extends RrRepoArticle {

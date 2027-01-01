@@ -237,6 +237,12 @@ public class ArticleServiceImpl implements ArticleService {
         article.setOneLineIntro(clip(writer.getOneLineIntro(), 1000));
         article.setProblemSolved(writer.getProblemSolved());
         article.setHighlightsJson(ArticleJsonParser.toHighlightsJson(writer.getHighlights()));
+        // 速读三条：开关关掉就落 null（读接口也会滤掉），库里旧值不动；
+        // 少于 2 条视为模型没按要求给，同样落 null —— 宁可不显示，也不把半句话当速读
+        List<String> quickRead = cfg.isQuickReadEnabled()
+                ? ArticleJsonParser.cleanQuickRead(writer.getQuickRead())
+                : List.of();
+        article.setQuickReadJson(quickRead.isEmpty() ? null : ArticleJsonParser.toJsonArray(quickRead));
         article.setLearningLevel(normalizeEnum(writer.getLearningLevel(),
                 List.of("QUICK_READ", "CAREFUL_READ", "SOURCE_READ"), "CAREFUL_READ"));
         article.setSuitableLevel(normalizeEnum(writer.getSuitableLevel(),
@@ -315,6 +321,11 @@ public class ArticleServiceImpl implements ArticleService {
         ArticleVO vo = new ArticleVO();
         BeanUtils.copyProperties(article, vo);
         vo.setHighlights(ArticleJsonParser.readHighlights(article.getHighlightsJson()));
+        // 速读：老卡为 null → 返回空列表，前端按"没有就不渲染"处理，不补默认文案。
+        // 开关关掉时同样返回空列表：这样"关开关即回到卡片只有一句话"是一条可验证的回滚路径，库里的值保留
+        vo.setQuickRead(props.getArticle().isQuickReadEnabled()
+                ? ArticleJsonParser.readStringList(article.getQuickReadJson())
+                : List.of());
         if (article instanceof RrRepoArticleMapper.ArticleListRow row) {
             vo.setRepoFullName(row.getRepoFullName());
             vo.setRepoLanguage(row.getRepoLanguage());

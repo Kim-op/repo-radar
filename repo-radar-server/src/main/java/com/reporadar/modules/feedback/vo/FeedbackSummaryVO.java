@@ -22,8 +22,12 @@ public class FeedbackSummaryVO {
     @Schema(description = "当天反馈总条数")
     private int total;
 
-    @Schema(description = "按类型计数，没有的类型不出现", example = "{\"FAVORITE\":2,\"NOT_INTERESTED\":1}")
+    @Schema(description = "按类型计数，没有的类型不出现；**只统计手点的**，自动判定不算在内",
+            example = "{\"FAVORITE\":2,\"NOT_INTERESTED\":1}")
     private Map<String, Integer> byType;
+
+    @Schema(description = "当天系统自动记下的「读过」条数，与 byType 分开报")
+    private int autoRead;
 
     @Schema(description = "各类型的中文标签，前端直接显示，不用自己映射")
     private Map<String, String> labels;

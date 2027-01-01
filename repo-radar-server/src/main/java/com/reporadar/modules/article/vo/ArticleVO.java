@@ -32,6 +32,10 @@ public class ArticleVO {
     private String problemSolved;
     private List<String> highlights;
 
+    /** 速读三条（卡片直读用）；老卡为 null，前端整块不渲染 */
+    @Schema(description = "速读三条：它做什么 / 最值得看的一处 / 上手门槛或已知坑")
+    private List<String> quickRead;
+
     private String learningLevel;
     private String suitableLevel;
     private String estimatedTime;

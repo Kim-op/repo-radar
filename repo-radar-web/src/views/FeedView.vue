@@ -100,6 +100,16 @@
 
               <p class="fc-intro">{{ heroItem.oneLineIntro || '暂无一句话简介' }}</p>
 
+              <!-- 速读三条：读者不点开就要能判断值不值得读。
+                   老卡（WRITER_V1）没有这个字段，quickRead 是空数组，整块不渲染 ——
+                   不补"暂无速读"之类的占位，避免把"没有数据"也说成一种状态 -->
+              <ol v-if="heroItem.quickRead && heroItem.quickRead.length" class="fc-quick">
+                <li v-for="(line, qi) in heroItem.quickRead" :key="qi">
+                  <em class="fc-quick-i" aria-hidden="true">{{ String(qi + 1).padStart(2, '0') }}</em>
+                  <span class="fc-quick-t">{{ line }}</span>
+                </li>
+              </ol>
+
               <div class="fc-tags">
                 <span class="tag">{{ heroItem.learningLevelLabel || heroItem.learningLevel }}</span>
                 <span class="tag">{{ heroItem.suitableLevelLabel || heroItem.suitableLevel }}</span>
@@ -137,6 +147,13 @@
                 </h3>
 
                 <p class="fc-intro">{{ cell.it.oneLineIntro || '暂无一句话简介' }}</p>
+
+                <ol v-if="cell.it.quickRead && cell.it.quickRead.length" class="fc-quick">
+                  <li v-for="(line, qi) in cell.it.quickRead" :key="qi">
+                    <em class="fc-quick-i" aria-hidden="true">{{ String(qi + 1).padStart(2, '0') }}</em>
+                    <span class="fc-quick-t">{{ line }}</span>
+                  </li>
+                </ol>
 
                 <div class="fc-tags">
                   <span class="tag">{{ cell.it.learningLevelLabel || cell.it.learningLevel }}</span>
@@ -967,6 +984,57 @@ onMounted(async () => {
   line-height: 20px;
   color: var(--ink-2);
   overflow-wrap: anywhere;
+}
+
+/* 速读三条：卡片的"判断层"，放在一句话定位下面、标签上面。
+   为什么用虚线细线 + 无底色，而不是再加一块色板：卡片本身已经有渐变光斑，
+   再叠色板会和标签、脚注抢层级；一条细线就足够把"作者写的简介"和"系统给的速读"分开。 */
+.fc-quick {
+  position: relative;
+  z-index: 1;
+  margin: 11px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed rgba(130, 102, 84, 0.2);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fc-quick li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--ink-2);
+}
+
+/* 序号用表格数字 + 固定宽度：三条的正文左边缘必须齐，不然读起来像散落的碎片 */
+.fc-quick-i {
+  flex: 0 0 auto;
+  width: 16px;
+  margin-top: 1px;
+  font-style: normal;
+  font-size: 10.5px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--cyan-deep);
+  opacity: 0.75;
+}
+
+.fc-quick-t {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 大卡（头号 + l 档）字大一号，跟它自己的简介字号保持同一档差 */
+.feed-card--hero .fc-quick li,
+.feed-card--l .fc-quick li {
+  font-size: 13.5px;
+  line-height: 20px;
 }
 
 .fc-tags {

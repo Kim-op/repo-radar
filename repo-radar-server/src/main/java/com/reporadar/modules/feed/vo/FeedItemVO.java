@@ -53,6 +53,13 @@ public class FeedItemVO {
     @Schema(description = "亮点，2~4 条")
     private List<String> highlights;
 
+    /**
+     * 速读三条：首页卡片上直接展示，让读者不点开也能判断值不值得读。
+     * 为空（老卡）时前端整块不渲染，不留空框。
+     */
+    @Schema(description = "速读三条：它做什么 / 最值得看的一处 / 上手门槛或已知坑")
+    private List<String> quickRead;
+
     /** QUICK_READ / CAREFUL_READ / SOURCE_READ */
     @Schema(description = "阅读深度原始值", example = "CAREFUL_READ")
     private String learningLevel;

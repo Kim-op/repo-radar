@@ -164,3 +164,7 @@ radar:
     evidence-char-limit: 6000
     quote-char-limit: 300
     auto-approve: false
+    # 卡片「速读三条」：首页每张卡上直读的三句实质信息（它做什么 / 最值得看哪处 / 上手门槛或坑）。
+    # false：不再生成落库，且接口返回空数组（前端整块不渲染）——退回"卡片只有一句话简介"的老样子。
+    # 库里的旧值不清，改回 true 重启即恢复。
+    quick-read-enabled: true

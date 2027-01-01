@@ -38,7 +38,8 @@
         <a
           v-for="row in group.rows"
           :key="row.repoId"
-          class="ios-row"
+          class="ios-row score-row"
+          :class="{ 'score-row--flat': !row.spark }"
           :href="'https://github.com/' + row.fullName"
           target="_blank"
           rel="noreferrer"
@@ -77,6 +78,18 @@
                 {{ row.spark.delta >= 0 ? '+' : '' }}{{ fmt(row.spark.delta) }}
               </b>
               <span class="spark-days">{{ row.spark.days }} 天</span>
+            </span>
+          </div>
+
+          <!--
+            只有 1 条快照的仓库画不出趋势线（一个点连不成线），但这一格不能塌：
+            它一塌，后面的分数列就往上贴，跟其它行对不齐。所以留同宽的空线格，
+            线位置放一条虚线 + 一句「仅 1 天数据」，把"为什么没线"标在行内。
+          -->
+          <div v-else class="row-trend row-trend--flat">
+            <span class="spark-flat-line" aria-hidden="true"></span>
+            <span class="spark-cap">
+              <span class="spark-none">仅 1 天数据</span>
             </span>
           </div>
 
@@ -390,17 +403,8 @@ onMounted(() => {
 /* ---------- 分组列表 ---------- */
 .list-card {
   padding: 5px 6px 7px;
-  /* 卡片内部光斑直接写进背景层：不用伪元素，行放大时才不会被裁切 */
-  background-image:
-    radial-gradient(58% 80% at 12% -14%, rgba(45, 182, 214, 0.3), transparent 72%),
-    radial-gradient(62% 84% at -6% 116%, rgba(212, 38, 111, 0.11), transparent 72%),
-    radial-gradient(36% 60% at 48% 126%, rgba(243, 184, 31, 0.16), transparent 74%),
-    linear-gradient(
-      135deg,
-      rgba(45, 182, 214, 0.2) 0%,
-      rgba(255, 255, 255, 0) 34%,
-      rgba(212, 38, 111, 0.18) 100%
-    );
+  /* 底色（光斑 + 蓝粉渐变）已撤回到全局 --card-wash 那一条，这里只留这页更宽的内边距；
+     别再写一份 background-image，否则又变成"榜单和别处不一样" */
 }
 
 .list-empty {

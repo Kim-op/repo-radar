@@ -83,4 +83,39 @@ class ArticleJsonParserTest {
         assertEquals(List.of(), ArticleJsonParser.readHighlights("not-json"));
         assertEquals(List.of(), ArticleJsonParser.readHighlights("{\"x\":1}"));
     }
+
+    @Test
+    void parseQuickReadAcceptsArrayAndObjectAndFence() {
+        // 回填时模型可能直接回数组
+        assertEquals(List.of("它做什么", "最值得看的一处", "上手门槛"),
+                ArticleJsonParser.parseQuickRead("[\"它做什么\",\"最值得看的一处\",\"上手门槛\"]"));
+        // WRITER_V2 形态：包在对象里
+        assertEquals(3, ArticleJsonParser.parseQuickRead(
+                "{\"title\":\"x\",\"quickRead\":[\"a\",\"b\",\"c\"]}").size());
+        // 带围栏 + 前后寒暄
+        assertEquals(3, ArticleJsonParser.parseQuickRead(
+                "好的：\n```json\n[\"a\",\"b\",\"c\"]\n```\n以上。").size());
+        // 解析不出结构就当没有，不能抛异常把整批回填打断
+        assertEquals(List.of(), ArticleJsonParser.parseQuickRead("我无法压缩"));
+        assertEquals(List.of(), ArticleJsonParser.parseQuickRead(null));
+        assertEquals(List.of(), ArticleJsonParser.parseQuickRead("{\"quickRead\":\"不是数组\"}"));
+    }
+
+    @Test
+    void cleanQuickReadEnforcesCountAndDedup() {
+        // 正常 3 条原样保留
+        assertEquals(List.of("a1", "b2", "c3"),
+                ArticleJsonParser.cleanQuickRead(List.of("a1", "b2", "c3")));
+        // 超过 3 条只留前 3 条
+        assertEquals(3, ArticleJsonParser.cleanQuickRead(List.of("a", "b", "c", "d")).size());
+        // 空串/重复被剔掉；只剩 1 条视为不合格（宁可不显示，也不把半句当速读）
+        assertEquals(List.of(), ArticleJsonParser.cleanQuickRead(List.of("a", "", "a")));
+        assertEquals(List.of(), ArticleJsonParser.cleanQuickRead(List.of()));
+        assertEquals(List.of(), ArticleJsonParser.cleanQuickRead(null));
+        // 超长单条截到 40 字，而不是整条丢弃
+        String longLine = "速".repeat(50);
+        List<String> cleaned = ArticleJsonParser.cleanQuickRead(List.of(longLine, "第二条"));
+        assertEquals(40, cleaned.get(0).length());
+        assertEquals(2, cleaned.size());
+    }
 }
