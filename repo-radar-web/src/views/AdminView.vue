@@ -51,16 +51,18 @@
       </div>
     </section>
 
-    <!-- 刊期：横排卡片，一行一期太细，日期被挤在 52px 的小格里。
-         现在一期一张卡，日期放大成主信息，通过/待审/驳回自己排一行 -->
+    <!-- 刊期：扁卡横排。一天一期，攒上一个月就是 30 期，
+         所以默认只铺最近 8 期（两行），其余收在「展开全部」后面，展开后网格限高滚动 -->
     <div class="group-label">
       <span class="group-name">刊期</span>
-      <span class="group-count">{{ issues.length }} 期</span>
+      <span class="group-count">
+        共 {{ issues.length }} 期<span v-if="!issuesExpanded && issues.length > ISSUE_PAGE"> · 最近 {{ ISSUE_PAGE }} 期</span>
+      </span>
     </div>
 
-    <section v-if="issues.length" class="issue-grid">
+    <section v-if="issues.length" class="issue-grid" :class="{ 'is-scroll': issuesExpanded }">
       <div
-        v-for="it in issues"
+        v-for="it in visibleIssues"
         :key="it.id"
         class="issue-card"
         :class="{ 'is-on': it.id === selectedId }"
@@ -69,26 +71,26 @@
         <div class="issue-top">
           <span class="issue-date">{{ it.issueDate.slice(5) }}</span>
           <span class="issue-year">{{ it.issueDate.slice(0, 4) }}</span>
-          <span class="tag" :class="it.publishStatus === 'PUBLISHED' ? 'tag--cases' : 'tag--none'">
+          <span class="issue-state" :class="it.publishStatus === 'PUBLISHED' ? 'is-on' : 'is-draft'">
             {{ it.publishStatus === 'PUBLISHED' ? '已发布' : '草稿' }}
           </span>
+
+          <!-- 按钮挪进第一行右侧，卡片才能压成三行；必须 @click.stop，否则点发布会顺带选中这一期 -->
+          <div class="issue-acts" @click.stop>
+            <button v-if="it.publishStatus !== 'PUBLISHED'" class="act act--primary" :disabled="busy" @click="doPublish(it.id)">
+              发布
+            </button>
+            <button v-else class="act act--danger" :disabled="busy" @click="doUnpublish(it.id)">下架</button>
+          </div>
         </div>
 
         <div class="issue-title">{{ it.title }}</div>
 
-        <div class="row-tags">
-          <span class="tag">{{ it.itemCount }} 个项目</span>
-          <span class="tag">通过 {{ it.approvedCount }}</span>
-          <span v-if="it.pendingCount" class="tag tag--time">待审 {{ it.pendingCount }}</span>
-          <span v-if="it.rejectedCount" class="tag tag--none">驳回 {{ it.rejectedCount }}</span>
-        </div>
-
-        <!-- 按钮在卡内，必须 @click.stop，否则点发布会顺带选中这一期 -->
-        <div class="issue-acts" @click.stop>
-          <button v-if="it.publishStatus !== 'PUBLISHED'" class="act act--primary" :disabled="busy" @click="doPublish(it.id)">
-            发布
-          </button>
-          <button v-else class="act act--danger" :disabled="busy" @click="doUnpublish(it.id)">下架</button>
+        <div class="issue-stat">
+          <span>{{ it.itemCount }} 个项目</span>
+          <span class="issue-stat-ok">通过 {{ it.approvedCount }}</span>
+          <span v-if="it.pendingCount" class="issue-stat-wait">待审 {{ it.pendingCount }}</span>
+          <span v-if="it.rejectedCount" class="issue-stat-no">驳回 {{ it.rejectedCount }}</span>
         </div>
       </div>
     </section>
@@ -96,6 +98,16 @@
     <section v-else class="card list-card">
       <div class="list-empty">还没有任何刊期，先去跑 M4 生成</div>
     </section>
+
+    <!-- 期数一多，这里是"总闸"：不展开就永远是两行高，页面不会越用越往下长。
+         必须放在 v-if / v-else 这对兄弟节点之后——夹在中间会把 v-else 的配对打断 -->
+    <button
+      v-if="issues.length > ISSUE_PAGE"
+      class="issue-more"
+      @click="issuesExpanded = !issuesExpanded"
+    >
+      {{ issuesExpanded ? '收起' : `展开全部 ${issues.length} 期` }}
+    </button>
 
     <!-- 刊期明细 -->
     <template v-if="detail">
@@ -184,7 +196,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   getIssues,
   getIssueDetail,
@@ -205,6 +217,14 @@ const editingId = ref(null)
 const rejectReason = ref('')
 const feedback = ref({ total: 0, byType: {}, labels: {}, notInterested: [] })
 const busy = ref(false)
+
+// 刊期是"一天一期"，攒一个月就 30 张卡。默认只铺 8 期（4 列 × 2 行），
+// 装得下一天到两周的量；再多就收进「展开全部」，展开后网格限高滚动，页面不会越用越长
+const ISSUE_PAGE = 8
+const issuesExpanded = ref(false)
+const visibleIssues = computed(() =>
+  issuesExpanded.value ? issues.value : issues.value.slice(0, ISSUE_PAGE),
+)
 
 // 一键出刊的状态：pipeRun 是后端最近一次整链快照，pipeBusy 只管"按钮是否可点"
 const pipeRun = ref(null)
@@ -233,7 +253,8 @@ const statusLabel = (s) => STATUS_LABEL[s] || s
 const statusClass = (s) => (s === 'APPROVED' ? '' : s === 'PENDING' ? 'tag--time' : 'tag--none')
 
 const loadIssues = async () => {
-  issues.value = await getIssues(10)
+  // 后端默认只给 10 期，那个默认值是给"最近几期"用的；后台要能翻到全部，所以显式要 50（后端上限）
+  issues.value = await getIssues(50)
 }
 const loadDetail = async (id) => {
   detail.value = await getIssueDetail(id)
