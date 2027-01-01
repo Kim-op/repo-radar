@@ -33,8 +33,14 @@
         <p v-if="pipeRun.message" class="pipe-hint">{{ pipeRun.message }}</p>
 
         <ol class="pipe-steps">
-          <li v-for="s in pipeRun.steps" :key="s.stage" class="pipe-step" :class="'is-' + (s.status || '').toLowerCase()">
-            <span class="pipe-stage">{{ s.stage }}</span>
+          <li
+            v-for="(s, i) in pipeRun.steps"
+            :key="s.stage"
+            class="pipe-step"
+            :class="'is-' + (s.status || '').toLowerCase()"
+            :data-stage="s.stage"
+          >
+            <span class="pipe-stage">{{ seq(i) }}</span>
             <span class="pipe-name">{{ s.name }}</span>
             <span class="pipe-detail">{{ s.detail || (s.status === 'RUNNING' ? '执行中…' : '') }}</span>
             <span class="pipe-step-cost">{{ s.costMs ? (s.costMs / 1000).toFixed(1) + 's' : '' }}</span>
@@ -44,8 +50,8 @@
 
       <!-- 没跑过的时候用六个阶段当这张卡的内容：比留一句"还没跑过整链"既饱满又不多话 -->
       <div v-else class="pipe-map">
-        <span v-for="s in PIPE_STAGES" :key="s.code" class="pipe-chip">
-          <span class="pipe-chip-code">{{ s.code }}</span>
+        <span v-for="(s, i) in PIPE_STAGES" :key="s.code" class="pipe-chip" :data-stage="s.code">
+          <span class="pipe-chip-code">{{ seq(i) }}</span>
           <span class="pipe-chip-name">{{ s.name }}</span>
         </span>
       </div>
@@ -238,7 +244,8 @@ const PIPE_LABEL = {
 }
 
 // 整链的六个阶段：没跑过的时候拿它当"卡里的内容"，跑过了就用后端回来的 steps。
-// 编号/名称必须与后端 PipelineServiceImpl 的 StepDef 保持一致（最后一步是 M8 发布刊期，M6 只是读者端推文流读取）。
+// code 用后端 StepDef 的模块编号（M1/M2/M3/M5/M4/M8）做 key 与 data-stage 便于排查，页面上只给读者看 01~06 的顺序号：
+// 模块编号本身是不连续的（M5 先于 M4、M6 是读者端推文流、M7 是反馈），直接摊在界面上会让人误以为是漏号。
 const PIPE_STAGES = [
   { code: 'M1', name: '采集' },
   { code: 'M2', name: '清洗去重' },
@@ -247,6 +254,9 @@ const PIPE_STAGES = [
   { code: 'M4', name: '写项目卡' },
   { code: 'M8', name: '发布刊期' },
 ]
+
+// 顺序号：01 / 02 … 06，跟着跑的顺序走，不跟模块编号走
+const seq = (i) => String(i + 1).padStart(2, '0')
 
 const STATUS_LABEL = { APPROVED: '已通过', PENDING: '待审', REJECTED: '已驳回', MISSING: '缺卡' }
 const statusLabel = (s) => STATUS_LABEL[s] || s
