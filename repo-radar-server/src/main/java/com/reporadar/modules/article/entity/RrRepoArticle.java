@@ -41,6 +41,15 @@ public class RrRepoArticle {
     /** 核心亮点，JSON 数组字符串，如 ["...","..."]；用 String 接，避免额外的类型处理器 */
     private String highlightsJson;
 
+    /**
+     * 速读三条，JSON 数组字符串（WRITER_V2 起产出）。
+     * <p>
+     * 和 highlights 的区别：highlights 是"亮点"，偏推荐语气；速读是"三句实质信息"（它做什么 /
+     * 最值得看哪处 / 上手门槛或已知坑），专给首页卡片用，让读者不点开也能判断要不要读。
+     * 老卡（WRITER_V1）这里是 null，前端整块不渲染，不做"补默认文案"以免编内容。
+     */
+    private String quickReadJson;
+
     /** QUICK_READ（速览）/ CAREFUL_READ（精读）/ SOURCE_READ（读源码） */
     private String learningLevel;
 

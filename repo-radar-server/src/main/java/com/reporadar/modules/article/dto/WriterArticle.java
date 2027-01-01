@@ -30,6 +30,13 @@ public class WriterArticle {
     /** 核心亮点，2~4 条，每条一句话 */
     private List<String> highlights;
 
+    /**
+     * 速读三条（WRITER_V2 起要求）：每条不超过 22 字，依次回答
+     * "它做什么" / "最值得看的一处" / "上手门槛或已知坑"。
+     * 允许为空：老 Prompt 或模型漏给时，service 落库为 null，前端不渲染。
+     */
+    private List<String> quickRead;
+
     /** QUICK_READ / CAREFUL_READ / SOURCE_READ */
     private String learningLevel;
 
