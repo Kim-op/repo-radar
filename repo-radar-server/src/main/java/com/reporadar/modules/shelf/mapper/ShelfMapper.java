@@ -30,6 +30,7 @@ public interface ShelfMapper {
                    r.star_count         AS star_count,
                    f.feedback_type      AS feedback_type,
                    f.feedback_date      AS feedback_date,
+                   f.is_auto            AS auto_marked,
                    a.id                 AS article_id,
                    a.title              AS article_title,
                    (p.repo_id IS NOT NULL) AS pinned
@@ -82,6 +83,8 @@ public interface ShelfMapper {
         private Integer starCount;
         private String feedbackType;
         private LocalDate feedbackDate;
+        /** 1=系统自动判定写入（停留/滚到底），书架用它决定要不要挂「自动」小字 */
+        private Boolean autoMarked;
         private Long articleId;
         private String articleTitle;
         private Boolean pinned;

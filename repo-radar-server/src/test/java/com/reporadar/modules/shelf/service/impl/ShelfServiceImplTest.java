@@ -4,6 +4,7 @@ import com.reporadar.common.exception.BusinessException;
 import com.reporadar.config.RadarProperties;
 import com.reporadar.modules.shelf.mapper.ShelfMapper;
 import com.reporadar.modules.shelf.vo.ShelfGroupVO;
+import com.reporadar.modules.shelf.vo.ShelfItemVO;
 import com.reporadar.modules.shelf.vo.ShelfListVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -131,6 +132,46 @@ class ShelfServiceImplTest {
         assertEquals(1, vo.getGroups().get(0).getCount());
         assertTrue(vo.getGroups().stream().flatMap(g -> g.getItems().stream())
                 .noneMatch(i -> i.getRepoId() == 8L));
+    }
+
+    @Test
+    @DisplayName("同一仓库有多个标记：只算一个项目，卡上带全部标记，跨栏各出现一次")
+    void listAggregatesMultiMarkedRepo() {
+        // repo 7：既收藏又读过（读过是自动的）；repo 9：只收藏
+        when(mapper.selectShelf("local")).thenReturn(List.of(
+                row(7, "a/b", "FAVORITE"),
+                row(9, "c/d", "FAVORITE"),
+                row(7, "a/b", "READ")));
+
+        ShelfListVO vo = service.list();
+
+        // 3 条标记 → 2 个项目：这是"书架重复项目"的正解
+        assertEquals(2, vo.getTotal());
+        assertEquals(2, vo.getGroups().get(0).getCount());  // 收藏栏：7 与 9
+        assertEquals(1, vo.getGroups().get(2).getCount());  // 读过栏：只有 7
+
+        ShelfGroupVO fav = vo.getGroups().get(0);
+        ShelfItemVO repo7 = fav.getItems().stream().filter(i -> i.getRepoId().equals(7L)).findFirst().orElseThrow();
+        // 标记按产品顺序（收藏 → 稍后读 → 读过），不是 SQL 返回顺序
+        assertEquals(List.of("FAVORITE", "READ"), repo7.getTypes());
+        assertEquals("FAVORITE", repo7.getFeedbackType());
+        // 收藏栏里同一仓库只有一张卡，不能出现两遍
+        assertEquals(1, fav.getItems().stream().filter(i -> i.getRepoId().equals(7L)).count());
+    }
+
+    @Test
+    @DisplayName("自动读过的仓库：即使主行是手动收藏，也要挂「自动」小字")
+    void listAutoFlagComesFromReadRow() {
+        ShelfMapper.ShelfRow fav = row(7, "a/b", "FAVORITE");
+        fav.setFeedbackDate(LocalDate.of(2027, 1, 1)); // 主行 = 最近的收藏
+        ShelfMapper.ShelfRow read = row(7, "a/b", "READ");
+        read.setAutoMarked(true);
+        when(mapper.selectShelf("local")).thenReturn(List.of(fav, read));
+
+        ShelfListVO vo = service.list();
+
+        ShelfItemVO item = vo.getGroups().get(0).getItems().get(0);
+        assertTrue(item.isAutoMarked());
     }
 
     @Test
