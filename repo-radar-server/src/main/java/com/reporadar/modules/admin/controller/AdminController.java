@@ -2,6 +2,7 @@ package com.reporadar.modules.admin.controller;
 
 import com.reporadar.common.api.Result;
 import com.reporadar.modules.admin.service.AdminService;
+import com.reporadar.modules.article.service.impl.QuickReadBackfillService;
 import com.reporadar.modules.admin.vo.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +24,8 @@ import java.util.List;
 public class AdminController {
 
     private final AdminService adminService;
+    /** 速读回填是一次性运维动作，直接走独立 service，不塞进 AdminService 的业务方法里 */
+    private final QuickReadBackfillService quickReadBackfillService;
 
     @Operation(summary = "刊期列表", description = "按日期倒序，带通过/待审/驳回三个计数")
     @GetMapping("/issues")
@@ -59,5 +62,14 @@ public class AdminController {
     @PostMapping("/items/{itemId}/regenerate")
     public Result<AdminItemVO> regenerate(@PathVariable Long itemId) {
         return Result.ok(adminService.regenerate(itemId));
+    }
+
+    @Operation(summary = "回填历史卡速读", description = "把已 APPROVED 但没有速读的老卡压成 3 句写回，幂等；"
+            + "dryRun=true 只跑模型不落库，limit 控制这一批处理几张")
+    @PostMapping("/articles/quick-read/backfill")
+    public Result<QuickReadBackfillService.BackfillResult> backfillQuickRead(
+            @RequestParam(defaultValue = "false") boolean dryRun,
+            @RequestParam(defaultValue = "0") int limit) {
+        return Result.ok(quickReadBackfillService.backfill(dryRun, limit));
     }
 }
