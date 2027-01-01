@@ -34,6 +34,12 @@ public class FeedbackController {
                 request.getRepoId(), request.getArticleId(), request.getFeedbackType()));
     }
 
+    @Operation(summary = "自动记「读过」", description = "停留够久或滚到底时前端调用；幂等，用户在详情页取消过的不写")
+    @PostMapping("/auto-read")
+    public Result<FeedbackStateVO> autoRead(@RequestBody FeedbackRequestVO request) {
+        return Result.ok(feedbackService.autoRead(request.getRepoId(), request.getArticleId()));
+    }
+
     @Operation(summary = "仓库反馈状态", description = "详情页渲染按钮选中态")
     @GetMapping("/repo/{repoId}")
     public Result<FeedbackStateVO> state(@PathVariable Long repoId) {

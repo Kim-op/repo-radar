@@ -19,4 +19,7 @@ public class FeedbackStateVO {
 
     @Schema(description = "已反馈的类型列表", example = "[\"FAVORITE\",\"READ_LATER\"]")
     private List<String> types;
+
+    @Schema(description = "types 里的 READ 是不是系统自动记的（前端给这枚按钮挂「自动」小字）")
+    private Boolean readAuto;
 }

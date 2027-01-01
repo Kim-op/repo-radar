@@ -68,11 +68,40 @@ public class FeedbackServiceImpl implements FeedbackService {
         if (feedbackMapper.countOne(LOCAL_USER, repoId, type) > 0) {
             // 已有 → 取消（再点一次就是取消，符合"收藏/稍后读"的直觉）
             feedbackMapper.deleteFeedback(LOCAL_USER, repoId, type);
+            if ("READ".equals(type)) {
+                // 「读过」多一步：手动取消必须留痕。否则下次再打开详情页，
+                // 自动判定又会把 READ 写回来，用户会觉得按钮没用
+                feedbackMapper.insertReadOptOut(LOCAL_USER, repoId);
+                log.info("手动取消读过并记入 opt-out：{}", repoId);
+            }
             log.info("取消反馈 {} {} @{}", type, repoId, LOCAL_USER);
         } else {
             feedbackMapper.insertFeedback(LOCAL_USER, articleId, repoId, type, LocalDate.now());
+            if ("READ".equals(type)) {
+                // 手动点「读过」= 用户自己要的，把 opt-out 撤掉，以后自动判定也照常工作
+                feedbackMapper.deleteReadOptOut(LOCAL_USER, repoId);
+            }
             log.info("新增反馈 {} {} @{}", type, repoId, LOCAL_USER);
         }
+        return state(repoId);
+    }
+
+    @Override
+    public FeedbackStateVO autoRead(Long repoId, Long articleId) {
+        if (repoId == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "repoId 不能为空");
+        }
+        // 用户明确取消过 → 尊重否定，什么都不写
+        if (feedbackMapper.countReadOptOut(LOCAL_USER, repoId) > 0) {
+            log.debug("自动读过跳过 repoId={}：用户手动取消过", repoId);
+            return state(repoId);
+        }
+        // 已经有一条（无论手点还是自动）→ 不重复写，直接回状态
+        if (feedbackMapper.countOne(LOCAL_USER, repoId, "READ") > 0) {
+            return state(repoId);
+        }
+        int rows = feedbackMapper.insertAutoRead(LOCAL_USER, articleId, repoId, LocalDate.now());
+        log.info("自动记读过 repoId={}，INSERT 命中 {} 行", repoId, rows);
         return state(repoId);
     }
 
@@ -81,6 +110,8 @@ public class FeedbackServiceImpl implements FeedbackService {
         FeedbackStateVO vo = new FeedbackStateVO();
         vo.setRepoId(repoId);
         vo.setTypes(feedbackMapper.selectTypes(LOCAL_USER, repoId));
+        Integer auto = feedbackMapper.selectReadAuto(LOCAL_USER, repoId);
+        vo.setReadAuto(auto != null && auto == 1);
         return vo;
     }
 
@@ -101,6 +132,9 @@ public class FeedbackServiceImpl implements FeedbackService {
         }
         vo.setByType(byType);
         vo.setTotal(total);
+        // 自动判定的「读过」单独报：它每天能写几十条，混进 total 会把"今日反馈"变成
+        // "今天点开过多少项目"，后台看这个数会以为埋点坏了
+        vo.setAutoRead(feedbackMapper.countAutoRead(target));
 
         List<FeedbackSummaryVO.RepoCountVO> notInterested = feedbackMapper.notInterestedTop(target, 10)
                 .stream()

@@ -105,7 +105,10 @@
         class="fb-btn"
         :class="{ 'fb-btn--on': fb.types.includes(t.key) }"
         @click="mark(t.key)"
-      >{{ t.label }}</button>
+      >{{ t.label }}<span
+        v-if="t.key === 'READ' && fb.readAuto && fb.types.includes('READ')"
+        class="fb-auto"
+      >自动</span></button>
       <span v-if="!fb.types.length" class="fb-empty">还没标记过</span>
     </section>
 
@@ -203,10 +206,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { getRepoDetail } from '../api/feed'
-import { getFeedbackState, toggleFeedback } from '../api/feedback'
+import { autoReadFeedback, getFeedbackState, toggleFeedback } from '../api/feedback'
 import RepoAvatar from '../components/RepoAvatar.vue'
 
 const route = useRoute()
@@ -293,6 +296,67 @@ const mark = async (key) => {
     article.value ? article.value.articleId : null,
     key,
   )
+  // 用户亲手点过「读过」（不管点成开还是关），都不再让自动判定插手：
+  // 点成开 = 他自己确认了；点成关 = 后端已记 opt-out，这里也不必再发请求
+  if (key === 'READ') stopWatch()
+}
+
+/* ---------------- 「读过」自动判定 ----------------
+   点开 ≠ 读过。只有两类强信号才算：
+   ① 可见状态下累计停留 ≥ 25s（切到后台就暂停计时，挂机不算）；
+   ② 滚到底（≥90%）且已经待了 ≥8s（防止拖到底部凑数）。
+   命中后调 /api/feedback/auto-read，那是幂等新增，不是 toggle——
+   用 toggle 的话，同一仓库打开两次会"加一条、再删一条"互相抵消。 */
+const READ_DWELL_MS = 25000
+const READ_SCROLL_MS = 8000
+
+let readTimer = null
+let dwellMs = 0
+let autoSent = false
+
+const nearBottom = () => {
+  const doc = document.documentElement
+  const span = doc.scrollHeight - window.innerHeight
+  if (span <= 0) return true // 一屏就装完：没有"往下滚"这回事，就当看完了
+  return window.scrollY / span >= 0.9
+}
+
+const sendAutoRead = async () => {
+  if (autoSent) return
+  autoSent = true
+  stopWatch()
+  try {
+    fb.value = await autoReadFeedback(
+      Number(route.params.id),
+      article.value ? article.value.articleId : null,
+    )
+  } catch (e) {
+    // 网络抖一下不该让这次访问永远不记；重开计时，下一次命中再发
+    autoSent = false
+    startWatch()
+    console.warn('自动标记读过失败', e)
+  }
+}
+
+const onScroll = () => {
+  if (dwellMs >= READ_SCROLL_MS && nearBottom()) sendAutoRead()
+}
+
+const startWatch = () => {
+  if (readTimer) return
+  readTimer = setInterval(() => {
+    if (document.visibilityState !== 'visible') return
+    dwellMs += 1000
+    if (dwellMs >= READ_DWELL_MS || (dwellMs >= READ_SCROLL_MS && nearBottom())) sendAutoRead()
+  }, 1000)
+}
+
+function stopWatch() {
+  if (readTimer) {
+    clearInterval(readTimer)
+    readTimer = null
+  }
+  window.removeEventListener('scroll', onScroll)
 }
 
 // 证据等级四档配色：强→弱依次是青、天蓝、黄、灰
@@ -311,6 +375,11 @@ onMounted(async () => {
   repo.value = await getRepoDetail(route.params.id, route.query.date)
   // 反馈状态单独拉：详情接口不关心"我标了什么"，两件事分开请求更清楚
   fb.value = await getFeedbackState(route.params.id)
+  // 数据到位后再开始计时：进来先看骨架屏的那几秒不该算进"读过"
+  startWatch()
+  window.addEventListener('scroll', onScroll, { passive: true })
 })
+
+onBeforeUnmount(stopWatch)
 
 </script>

@@ -57,14 +57,75 @@ public interface FeedbackMapper {
                        @Param("repoId") Long repoId,
                        @Param("feedbackType") String feedbackType);
 
-    /** 某天的反馈按类型计数（后台概览用） */
+    /**
+     * 自动判定写入"读过"，is_auto=1。
+     * <p>
+     * 这条是全模块唯一用 INSERT IGNORE 的地方，并且是**故意的**：自动判定会被反复触发
+     * （同一仓库打开两次、滚到底两次），撞 uk_user_feedback 是正常情况而不是逻辑错误，
+     * 让它静默跳过比"先查再插"少一次往返。手动那条 {@link #insertFeedback} 仍然不 IGNORE，
+     * 那里撞键就是真算错了。
+     */
+    @Insert("""
+            INSERT IGNORE INTO rr_user_feedback
+                (user_id, article_id, repo_id, feedback_type, feedback_date, is_auto)
+            VALUES (#{userId}, #{articleId}, #{repoId}, 'READ', #{feedbackDate}, 1)
+            """)
+    int insertAutoRead(@Param("userId") String userId,
+                       @Param("articleId") Long articleId,
+                       @Param("repoId") Long repoId,
+                       @Param("feedbackDate") LocalDate feedbackDate);
+
+    /** 这条「读过」是不是系统自动记的（没有记录返回 null） */
+    @Select("""
+            SELECT is_auto FROM rr_user_feedback
+            WHERE user_id = #{userId} AND repo_id = #{repoId} AND feedback_type = 'READ'
+            """)
+    Integer selectReadAuto(@Param("userId") String userId, @Param("repoId") Long repoId);
+
+    /**
+     * 用户是否明确取消过「读过」。
+     * <p>
+     * 这张表是"否定也要留痕"：只靠删 rr_user_feedback 的 READ 行是不行的，
+     * 删完下次再打开详情页，自动判定又会把它写回来，用户会觉得自己按了个假按钮。
+     */
+    @Select("""
+            SELECT COUNT(*) FROM rr_user_read_optout
+            WHERE user_id = #{userId} AND repo_id = #{repoId}
+            """)
+    int countReadOptOut(@Param("userId") String userId, @Param("repoId") Long repoId);
+
+    @Insert("""
+            INSERT IGNORE INTO rr_user_read_optout (user_id, repo_id)
+            VALUES (#{userId}, #{repoId})
+            """)
+    int insertReadOptOut(@Param("userId") String userId, @Param("repoId") Long repoId);
+
+    @Delete("""
+            DELETE FROM rr_user_read_optout
+            WHERE user_id = #{userId} AND repo_id = #{repoId}
+            """)
+    int deleteReadOptOut(@Param("userId") String userId, @Param("repoId") Long repoId);
+
+    /**
+     * 某天的**手点**反馈按类型计数（后台概览用）。
+     * <p>
+     * 必须排除 is_auto：自动判定一天能写几十条，混进"今日反馈"会让这个数字
+     * 变成"今天点开过多少项目"，看着像 bug。自动那批单独用 {@link #countAutoRead} 报。
+     */
     @Select("""
             SELECT feedback_type, COUNT(*) AS cnt
             FROM rr_user_feedback
-            WHERE feedback_date = #{date}
+            WHERE feedback_date = #{date} AND is_auto = 0
             GROUP BY feedback_type
             """)
     List<TypeCount> countByType(@Param("date") LocalDate date);
+
+    /** 某天系统自动记下的「读过」条数（和手点分开展示） */
+    @Select("""
+            SELECT COUNT(*) FROM rr_user_feedback
+            WHERE feedback_date = #{date} AND feedback_type = 'READ' AND is_auto = 1
+            """)
+    int countAutoRead(@Param("date") LocalDate date);
 
     /**
      * 某天被标记"不感兴趣"最多的仓库。

@@ -2185,6 +2185,26 @@ td {
   background: var(--fill);
 }
 
+/* 页头第二段数字：项目数去重、标记数不去重，两个数不一样时才有必要补这一截 */
+.shelf-marks {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+/* 「自动」小字：读过是系统按停留/滚到底记的，不是用户自己点的，得让他一眼看出来
+   才不会被误会成"我没点过怎么就有了"；弱化处理，不抢类型标签 */
+.shelf-auto,
+.fb-auto {
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: var(--ios-r-pill);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  background: rgba(130, 102, 84, 0.08);
+  vertical-align: middle;
+}
+
 /* 简介整段显示、不截断：用户明确要求"介绍能显示完全" */
 .shelf-desc {
   margin: 12px 0 0;
