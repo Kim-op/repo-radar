@@ -1123,6 +1123,41 @@ td {
   gap: 7px;
 }
 
+/* 详情页的速读三条：与首页卡片（.fc-quick）同一套视觉语言，
+   但在这里是"先看结论"的第一段，所以给一块极淡底 + 虚线分隔，和下面的亮点列表区分开 */
+.quick-read {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-strong);
+  background: var(--fill-2);
+}
+
+.quick-read li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+
+.quick-read-i {
+  flex: 0 0 auto;
+  width: 16px;
+  margin-top: 2px;
+  font-style: normal;
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan-deep);
+  opacity: 0.75;
+}
+
 .highlights li {
   position: relative;
   padding-left: 18px;

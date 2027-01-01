@@ -137,6 +137,14 @@
         </div>
       </div>
 
+      <!-- 速读三条：和首页卡片同源同序，详情页放在亮点之前，作为"先看结论"的一段 -->
+      <ol v-if="article.quickRead && article.quickRead.length" class="quick-read">
+        <li v-for="(line, i) in article.quickRead" :key="i">
+          <em class="quick-read-i" aria-hidden="true">{{ String(i + 1).padStart(2, '0') }}</em>
+          <span>{{ line }}</span>
+        </li>
+      </ol>
+
       <ul v-if="article.highlights && article.highlights.length" class="highlights">
         <li v-for="(h, i) in article.highlights" :key="i">{{ h }}</li>
       </ul>
