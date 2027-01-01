@@ -233,6 +233,18 @@ public class RadarProperties {
 
         /** 生成后是否直接置为 APPROVED（默认 false：必须 Critic 通过才 APPROVED，且 M4 永不 PUBLISHED） */
         private boolean autoApprove = false;
+
+        /**
+         * 卡片「速读三条」总开关（WRITER_V2 起产出的 quickRead）。
+         * <p>
+         * true：生成时要求模型给 3 条短句，落 rr_repo_article.quick_read_json，首页卡片与详情页直接展示；
+         * false：不再落库，且读接口一律返回空数组（前端整块不渲染）——想退回"卡片只有一句话"的老样子，
+         * 改 yml 重启即可，不用清库、不用改代码。库里的旧值保留，改回 true 立刻恢复。
+         * <p>
+         * 注意：Prompt 版本不因这个开关分叉（仍记 WRITER_V2）。一卡只多约 60 token，
+         * 不值得为省这点 token 再维护一套 "不带速读" 的提示词版本。
+         */
+        private boolean quickReadEnabled = true;
     }
 
     /**
