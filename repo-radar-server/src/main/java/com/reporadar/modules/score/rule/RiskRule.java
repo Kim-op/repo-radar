@@ -86,11 +86,16 @@ public class RiskRule implements ScoreRule {
         }
 
         int inc7 = ctx.starIncrement7d();
+        // 分母必须是"7 天前的 star 数"，不能是"现在的 star 数"：
+        // 建仓不满 7 天的新仓库，增量天然就等于它的全部 star（每一颗都在窗口内涨的），
+        // 拿现在总量当分母会把这批最该上榜的新人一律判成"刷星 -10"。
+        // 7 天前星数 = 现在 - 增量；结果为 0 说明它 7 天前还不存在，没有可比基线，直接不判。
+        int starBefore = star - Math.max(0, inc7);
         // 同时要求 inc7 > 0：否则 0 > 0 这种边界会把"没涨"当成"暴涨"
-        if (inc7 > 0 && star > 0 && inc7 > star * 0.5) {
+        if (inc7 > 0 && starBefore > 0 && inc7 > starBefore * 0.5) {
             penalty += STAR_SPIKE;
-            reasons.add(String.format("7 日涨了 %d star，占现有总量的 %.0f%%，涨幅异常（-10）",
-                    inc7, inc7 * 100.0 / star));
+            reasons.add(String.format("7 日涨了 %d star，相当于 7 天前总量（%d）的 %.0f%%，涨幅异常（-10）",
+                    inc7, starBefore, inc7 * 100.0 / starBefore));
         }
 
         // 封顶：几条叠起来能到 75 分，不封顶会把好项目直接压成负分，排序失去意义

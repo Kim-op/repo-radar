@@ -27,3 +27,6 @@ gen*.json
 # 整链跑批的一次性落盘（日志类，不入库）
 pipeline_run_*.json
 pipeline_run_error.txt
+
+# 数据修复前的行级备份（mysqldump 出的 INSERT，留在本地回滚用，不进仓库）
+sql/backup/

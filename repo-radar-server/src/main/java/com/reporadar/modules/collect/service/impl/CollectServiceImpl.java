@@ -16,6 +16,7 @@ import com.reporadar.modules.collect.mapper.RrRepoDailySnapshotMapper;
 import com.reporadar.modules.collect.mapper.RrRepoMapper;
 import com.reporadar.modules.collect.rule.CollectQueryPlanner;
 import com.reporadar.modules.collect.rule.CollectQueryPlanner.QueryPlan;
+import com.reporadar.modules.collect.rule.SnapshotBaseline;
 import com.reporadar.modules.collect.service.CollectService;
 import com.reporadar.modules.collect.vo.CandidateVO;
 import com.reporadar.modules.collect.vo.CollectResultVO;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -337,10 +339,51 @@ public class CollectServiceImpl implements CollectService {
         if (yesterday != null) {
             snapshot.setStarIncrement1d(snapshot.getStarCount() - nvl(yesterday.getStarCount()));
         }
-        RrRepoDailySnapshot lastWeek = snapshotMapper.selectByRepoAndDate(repo.getId(), today.minusDays(7));
-        if (lastWeek != null) {
-            snapshot.setStarIncrement7d(snapshot.getStarCount() - nvl(lastWeek.getStarCount()));
-            snapshot.setForkIncrement7d(snapshot.getForkCount() - nvl(lastWeek.getForkCount()));
+
+        // 7 日增量：先认正好 7 天前那一天（最准），
+        // 没有就退到"7 天前之前最近的一条"，再没有就退到"7 天之内最早的一条"，
+        // 拿到实际跨度后按天折算成 7 天口径 —— 只认 -7 精确匹配会让漏跑一天的后果放大成"全站热度归零"
+        LocalDate target = today.minusDays(SnapshotBaseline.WINDOW_DAYS);
+        RrRepoDailySnapshot base = snapshotMapper.selectByRepoAndDate(repo.getId(), target);
+        String baseHow = "精确 7 天前";
+        if (base == null) {
+            base = snapshotMapper.selectNearestBefore(repo.getId(), target);
+            baseHow = "退到 7 天前之前的最近一条";
+        }
+        if (base == null) {
+            base = snapshotMapper.selectEarliestAfter(repo.getId(), target, today);
+            baseHow = "历史不足 7 天，用区间内最早一条";
+        }
+        if (base != null) {
+            int span = (int) ChronoUnit.DAYS.between(base.getSnapshotDate(), today);
+            Integer inc7 = SnapshotBaseline.estimate7d(nvl(snapshot.getStarCount()),
+                    base.getStarCount(), span);
+            if (inc7 != null) {
+                snapshot.setStarIncrement7d(inc7);
+                snapshot.setForkIncrement7d(SnapshotBaseline.estimate7d(
+                        nvl(snapshot.getForkCount()), base.getForkCount(), span));
+                if (span != SnapshotBaseline.WINDOW_DAYS) {
+                    log.debug("仓库 {} 的 7 日增量按 {} 天折算（基线 {}，{}）",
+                            repo.getFullName(), span, base.getSnapshotDate(), baseHow);
+                }
+            } else {
+                // 跨度为 2 天或 40 天这种：折算出来会误导，宁可留 0，并把原因写在日志里
+                log.warn("仓库 {} 的 7 日增量基线跨度 {} 天（基线 {}，{}）不可折算，本次按 0 计",
+                        repo.getFullName(), span, base.getSnapshotDate(), baseHow);
+            }
+        }
+        // 连基线都没有时再看一眼仓库年龄：建成不满 7 天的仓库，它攒的星全在窗口内，
+        // 累计 star 本身就是 7 日增量（新项目观察站里这批恰恰是最该上榜的）
+        if (snapshot.getStarIncrement7d() == null || snapshot.getStarIncrement7d() == 0) {
+            LocalDate created = repo.getGithubCreatedAt() == null
+                    ? null : repo.getGithubCreatedAt().toLocalDate();
+            Integer inc7New = SnapshotBaseline.newborn(nvl(snapshot.getStarCount()), created, today);
+            if (inc7New != null && inc7New > nvl(snapshot.getStarIncrement7d())) {
+                snapshot.setStarIncrement7d(inc7New);
+                snapshot.setForkIncrement7d(nvl(snapshot.getForkCount()));
+                log.debug("仓库 {} 创建于 {}（不足 7 天），7 日增量按累计 star {} 计",
+                        repo.getFullName(), created, inc7New);
+            }
         }
 
         try {

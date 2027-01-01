@@ -23,6 +23,34 @@ public interface RrRepoDailySnapshotMapper extends BaseMapper<RrRepoDailySnapsho
     RrRepoDailySnapshot selectByRepoAndDate(@Param("repoId") Long repoId, @Param("date") LocalDate date);
 
     /**
+     * 取某仓库在指定日期之前（不含）最近的一条快照。
+     * <p>
+     * 7 日增量不能只认"正好 7 天前"那一天：本地手动跑、服务停过一天、或 GitHub 限流跳过，
+     * 那天就是空的，增量直接归零 —— 热度分跟着塌，总分能掉 20 分。这里退回"最近的一条"，
+     * 拿到实际跨度后按天折算，比直接算 0 诚实得多。
+     */
+    @Select("""
+            SELECT * FROM rr_repo_daily_snapshot
+            WHERE repo_id = #{repoId} AND snapshot_date < #{before}
+            ORDER BY snapshot_date DESC LIMIT 1
+            """)
+    RrRepoDailySnapshot selectNearestBefore(@Param("repoId") Long repoId, @Param("before") LocalDate before);
+
+    /**
+     * 取某仓库在 (after, today) 之间最早的一条快照：历史不足 7 天时的兜底。
+     * <p>
+     * 只在"7 天前没有，但中间断断续续跑过几次"时命中，跨度会比 7 天小，同样按天折算。
+     */
+    @Select("""
+            SELECT * FROM rr_repo_daily_snapshot
+            WHERE repo_id = #{repoId} AND snapshot_date > #{after} AND snapshot_date < #{today}
+            ORDER BY snapshot_date ASC LIMIT 1
+            """)
+    RrRepoDailySnapshot selectEarliestAfter(@Param("repoId") Long repoId,
+                                            @Param("after") LocalDate after,
+                                            @Param("today") LocalDate today);
+
+    /**
      * 一次取某一天的全部快照（M3 评分用）。
      * <p>
      * 为什么不用上面的方法在循环里逐条查：47 条就是 47 次数据库往返，

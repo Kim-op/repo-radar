@@ -166,6 +166,33 @@ class ScoreRuleTest {
         assertEquals(1, score.reasons().size(), "没有风险项时只留一条说明，不要留空数组");
     }
 
+    @Test
+    @DisplayName("风险：新建仓库的增量天然等于全部 star，不能被判成刷星")
+    void riskNewbornRepoIsNotSpike() {
+        // 12-28 刚建、4 天攒了 4347 star：7 日增量就等于 4347（全在窗口内），
+        // 7 天前总量 = 4347 - 4347 = 0，没有可比基线，不该扣"涨幅异常"
+        RrRepo repo = repo(1L, 4_347, 100, 20, "Rust", "x".repeat(120), "https://x.dev", "mit", 0);
+        repo.setGithubCreatedAt(TODAY.minusDays(2).atStartOfDay());
+        ScoreContext ctx = ctx(repo, 4_347, 8_468);
+
+        DimensionScore score = new RiskRule().evaluate(ctx);
+
+        assertEquals(0, score.value(), DELTA, "新仓库增量占自身 100% 是正常的，不该扣 -10");
+    }
+
+    @Test
+    @DisplayName("风险：老仓库 7 日涨过半，仍然按刷星扣分")
+    void riskOldRepoSpikeStillPenalized() {
+        // 1 万 star、7 天前只有 2 千（涨了 8 千，是原来的 4 倍）→ 该判刷星
+        RrRepo repo = repo(1L, 10_000, 1_000, 50, "Java", "x".repeat(120), "https://x.dev", "mit", 1);
+        ScoreContext ctx = ctx(repo, 8_000, 10_000);
+
+        DimensionScore score = new RiskRule().evaluate(ctx);
+
+        assertEquals(10, score.value(), DELTA);
+        assertTrue(score.reasons().stream().anyMatch(r -> r.contains("涨幅异常")));
+    }
+
     // ==================== 通用 ====================
 
     @Test
