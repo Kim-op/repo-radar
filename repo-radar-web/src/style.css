@@ -283,6 +283,13 @@ td {
   max-width: 1120px;
 }
 
+/* 详情页：也跟首页一档 1120。这一页不是纯长文，是"仓库头 + 星标趋势 + 观察卡 + 案例"，
+   780 只够一列卡片，星标趋势图被压到 700 出头，一换页横向就断一截。
+   正文段落本身另有 .detail-page 的行宽约束，放宽容器不会让段落变成一长行 */
+.ios-main.is-detail {
+  max-width: 1120px;
+}
+
 .page-title {
   padding: 4px 4px 16px;
 }
@@ -878,6 +885,24 @@ td {
   line-height: 14px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
+}
+
+/* 快照不足 2 点的行：线画不出来，但格子照占。
+   虚线用重复渐变画（6px 实 + 6px 空），不引 SVG，省一个坐标系统 */
+.row-trend--flat .spark-flat-line {
+  flex: 1 1 auto;
+  height: 1px;
+  border-radius: 1px;
+  background-image: linear-gradient(90deg, rgba(45, 182, 214, 0.34) 0 6px, transparent 6px 12px);
+  background-size: 12px 1px;
+  background-repeat: repeat-x;
+}
+
+.spark-none {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
 .row-score {

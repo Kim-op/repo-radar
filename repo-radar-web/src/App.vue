@@ -18,15 +18,17 @@
       </div>
     </header>
 
-    <!-- 榜单列多、首页是卡片墙，都放宽主容器；详情页保持 780；
-         书架（两列大卡）和审核后台（行式台账）跟首页同一档宽度，
-         不然 780 的窄条配 34px 标题会显得小气 -->
+    <!-- 榜单列多、首页是卡片墙，都放宽主容器；
+         书架（两列大卡）、审核后台（行式台账）、详情页（观察卡 + 星标趋势 + 案例）
+         统一跟首页一档 1120——详情页原来单独留在 780，
+         换个页面横向就收窄一截，标题、趋势图、案例卡全跟着缩，跟别的页不在一条竖线上 -->
     <main
       class="ios-main"
       :class="{
         'is-wide': route.path === '/score',
         'is-hero': route.path === '/',
         'is-dash': route.path === '/shelf' || route.path === '/admin',
+        'is-detail': route.path.startsWith('/repo'),
       }"
     >
       <router-view />

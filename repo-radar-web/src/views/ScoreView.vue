@@ -39,6 +39,7 @@
           v-for="row in group.rows"
           :key="row.repoId"
           class="ios-row score-row"
+          :class="{ 'score-row--flat': !row.spark }"
           :href="'https://github.com/' + row.fullName"
           target="_blank"
           rel="noreferrer"
@@ -77,6 +78,18 @@
                 {{ row.spark.delta >= 0 ? '+' : '' }}{{ fmt(row.spark.delta) }}
               </b>
               <span class="spark-days">{{ row.spark.days }} 天</span>
+            </span>
+          </div>
+
+          <!--
+            只有 1 条快照的仓库画不出趋势线（一个点连不成线），但这一格不能塌：
+            它一塌，后面的分数列就往上贴，跟其它行对不齐。所以留同宽的空线格，
+            线位置放一条虚线 + 一句「仅 1 天数据」，把"为什么没线"标在行内。
+          -->
+          <div v-else class="row-trend row-trend--flat">
+            <span class="spark-flat-line" aria-hidden="true"></span>
+            <span class="spark-cap">
+              <span class="spark-none">仅 1 天数据</span>
             </span>
           </div>
 
