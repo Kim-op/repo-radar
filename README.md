@@ -74,7 +74,7 @@ RepoRadar 把这件事拆成一条每天自动跑的流水线：采集候选 →
 
 单人后台，三块东西：
 
-- **一键出刊**：「跑今天的整链」，六步 采集 → 清洗去重 → 评分筛选 → 排障证据 → 写项目卡 → 发布推文，各步状态实时回显（`RUNNING` / `SUCCESS` / `SKIPPED` / `FAILED`，断在哪一步一眼能看到）；也有定时任务每天 07:00 自动跑
+- **一键出刊**：「跑今天的整链」，六步 采集 → 清洗去重 → 评分筛选 → 排障证据 → 写项目卡 → 发布刊期，各步状态实时回显（`RUNNING` / `SUCCESS` / `SKIPPED` / `FAILED`，断在哪一步一眼能看到）；也有定时任务每天 07:00 自动跑
 - **刊期**：一天一期，扁卡横排，期数多了默认收起、展开限高滚动，页面不会被卡片埋掉
 - **项目行**：按刊期列出 10 个项目行，通过 / 驳回 / 重生成等操作统一右对齐；已发布的刊期要改内容得先下架（页面直接提示「要改内容先下架」）
 
@@ -169,7 +169,7 @@ flowchart LR
 | 层 | 选型 |
 | --- | --- |
 | 后端 | Java 17 · Spring Boot 3.5.3 · MyBatis-Flex 1.10.9 · HikariCP |
-| 存储 | MySQL 8（业务表 + 每日快照）· Redis（预留）· Caffeine（本地缓存） |
+| 存储 | MySQL 8（业务表 + 每日快照）· Redis / Caffeine（依赖与配置预留，暂无业务读写） |
 | AI | LangChain4j + OpenAI 兼容协议，默认 DeepSeek（换供应商只改 base-url / model） |
 | 文档 | Knife4j 4.4（`/doc.html`，按 11 个模块分组：system / collect / clean / score / issueCase / article / feed / admin / feedback / pipeline / shelf） |
 | 前端 | Vue 3.5 · Vite 6 · Vue Router 4 · Axios · Element Plus（全量引入，只借消息提示和少量交互组件，页面样式全部自写） |

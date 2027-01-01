@@ -237,14 +237,15 @@ const PIPE_LABEL = {
   BUSY: '上一次还在跑',
 }
 
-// 整链的六个阶段：没跑过的时候拿它当"卡里的内容"，跑过了就用后端回来的 steps
+// 整链的六个阶段：没跑过的时候拿它当"卡里的内容"，跑过了就用后端回来的 steps。
+// 编号/名称必须与后端 PipelineServiceImpl 的 StepDef 保持一致（最后一步是 M8 发布刊期，M6 只是读者端推文流读取）。
 const PIPE_STAGES = [
   { code: 'M1', name: '采集' },
   { code: 'M2', name: '清洗去重' },
   { code: 'M3', name: '评分筛选' },
   { code: 'M5', name: '排障证据' },
   { code: 'M4', name: '写项目卡' },
-  { code: 'M6', name: '发布推文' },
+  { code: 'M8', name: '发布刊期' },
 ]
 
 const STATUS_LABEL = { APPROVED: '已通过', PENDING: '待审', REJECTED: '已驳回', MISSING: '缺卡' }
