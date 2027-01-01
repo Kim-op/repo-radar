@@ -2112,8 +2112,10 @@ td {
   border-radius: var(--ios-r-xl);
   border: 1px solid var(--glass-border);
   background: var(--glass-card);
-  /* 与榜单卡、审核后台同一套底色浓度：书架卡面积小，自己调一版淡的反而跟别的页不像一个站 */
+  /* 与 .card / .list-card 同一条渐变（深浅对齐首页） */
   background-image: var(--card-wash);
+  -webkit-backdrop-filter: saturate(150%) blur(34px);
+  backdrop-filter: saturate(150%) blur(34px);
   box-shadow: var(--glass-inner), var(--ios-shadow-card);
   transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1),
     border-color 0.2s ease, box-shadow 0.2s ease;
