@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- 与导航栏 .brand-mark 同一套画法：青蓝圆角方 + 右下亮黄光斑 + 白色 RR -->
+  <defs>
+    <linearGradient id="rrBase" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3ec6e0"/>
+      <stop offset="1" stop-color="#1a90b2"/>
+    </linearGradient>
+    <radialGradient id="rrDot" gradientUnits="userSpaceOnUse" cx="52.5" cy="53.8" r="31.6">
+      <stop offset="0" stop-color="#f3b81f" stop-opacity="0.95"/>
+      <stop offset="0.62" stop-color="#f3b81f" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#f3b81f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="19" fill="url(#rrBase)"/>
+  <rect width="64" height="64" rx="19" fill="url(#rrDot)"/>
+  <text x="32" y="33" text-anchor="middle" dominant-baseline="central"
+        font-family="Segoe UI, system-ui, -apple-system, Helvetica Neue, Arial, sans-serif"
+        font-size="23" font-weight="700" letter-spacing="0.4" fill="#ffffff">RR</text>
+</svg>
